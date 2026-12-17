@@ -527,6 +527,7 @@ const LOADER_MIN_MS = 2600, loadStart = performance.now();
   loaderBar.style.width = `${loadP * 100}%`;
   if (loadP >= 1) {
     $('#loader').classList.add('done');
+    window.__siteReady = true; window.dispatchEvent(new Event('site:ready'));
     document.body.classList.remove('is-loading');
     layout();
     if (location.hash && document.querySelector(location.hash)) setTimeout(() => document.querySelector(location.hash).scrollIntoView({ behavior: 'smooth' }), 400);
