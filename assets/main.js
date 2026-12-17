@@ -13,16 +13,18 @@ const state = { mx: 0, my: 0, sx: window.scrollY, sy: window.scrollY, vel: 0, mo
 
 /* ---------- Public open-source repos (github.com/Subhagatoadak) ---------- */
 const REPOS = [
-  ['Multigen', 'Notebook', '#ffb86b', 'Enterprise multi-agent orchestration with dynamic capability discovery, hierarchical governance and an RL feedback loop.'],
+  ['engineering-toolkit', 'Python', '#7cf5d2', 'Local-first engineering assurance for Claude Code, Codex and CI. The agent writes the code, and independent checks decide whether its claims hold up.'],
   ['Agent-Patterns', 'Python', '#7cf5d2', 'Benchmarks agentic architectures (swarm, mesh, MCP, A2A, orchestrator-worker) across LLM providers against shared KPIs.'],
-  ['CACache', 'C++', '#f34b7d', 'A three-tier RAG cache where a cellular-automata engine decides promotion, demotion, prefetch and eviction.'],
+  ['ThreatDocket', 'Python', '#7cf5d2', 'Reviews the AI security controls in a project, with evidence-backed findings and a MITRE ATLAS reference catalog.'],
   ['CapsuleDB', 'Rust', '#dea584', 'An epistemic knowledge database that stores, resolves and evaluates governed "Knowledge Capsules".'],
   ['RecGuard', 'Python', '#7cf5d2', 'Policy-bound recommendation guard with signed receipts, an audit chain and safe bandit experiments.'],
+  ['model-zoo', 'Python', '#7cf5d2', 'Registries, contracts, bindings and runner interfaces for a pluggable model zoo.'],
+  ['Multigen', 'Notebook', '#ffb86b', 'Enterprise multi-agent orchestration with dynamic capability discovery, hierarchical governance and an RL feedback loop.'],
+  ['CapacityLens', 'Python', '#7cf5d2', 'A decision tool for GenAI investment: whether to fund an application, which architecture wins, and the governance burden it brings.'],
   ['hunter-pack', 'Python', '#7cf5d2', 'GenAI instrumentation: OpenTelemetry traces and metrics for Datadog, Prometheus and Grafana.'],
   ['DeepSage', 'Rust', '#dea584', 'Configure, run and monitor open-source LLMs, with hardware-aware model recommendations.'],
+  ['CACache', 'C++', '#f34b7d', 'A three-tier RAG cache where a cellular-automata engine decides promotion, demotion, prefetch and eviction.'],
   ['Model-Autopilot', 'Python', '#7cf5d2', 'LLM agents that use Tree-of-Thought reasoning and reinforcement learning to tune ML models automatically.'],
-  ['LearnerPro', 'JavaScript', '#f1e05a', 'An interactive, visual guide to transformer models, built up from first principles.'],
-  ['Cellular-Automata', 'JavaScript', '#f1e05a', 'An interactive lab for Game of Life, Langton\'s Ant, Brian\'s Brain and other complex systems.'],
 ];
 const repoWrap = $('#repos');
 REPOS.forEach(([name, lang, color, desc]) => {
@@ -35,6 +37,29 @@ REPOS.forEach(([name, lang, color, desc]) => {
   a.innerHTML = `<div class="repo__top mono"><span class="repo__lang"><i style="--c:${color}"></i>${lang}</span><span>repo</span></div>
     <h4>${name}</h4><p>${desc}</p><span class="repo__arrow">↗</span>`;
   repoWrap.appendChild(a);
+});
+
+/* ---------- Lab tabs ---------- */
+const labTabs = $$('.lab__tabs a'), labInk = $('.lab__ink');
+const labGroups = labTabs.map(a => $(a.getAttribute('href')));
+function setLabInk(a) {
+  labTabs.forEach(t => t.classList.toggle('on', t === a));
+  labInk.style.width = `${a.offsetWidth}px`;
+  labInk.style.transform = `translateX(${a.offsetLeft}px)`;
+}
+let labActive = labTabs[0];
+window.addEventListener('load', () => setLabInk(labActive));
+window.addEventListener('resize', () => setLabInk(labActive));
+
+/* ---------- Snapshot pan: scroll each site screenshot inside its frame ---------- */
+$$('.prod').forEach(card => {
+  const shot = $('.shot', card), img = shot && $('img', shot);
+  if (!img) return;
+  card.addEventListener('pointerenter', () => {
+    const dist = Math.max(0, img.offsetHeight - shot.clientHeight);
+    img.style.setProperty('--pan', `${dist}px`);
+    img.style.transitionDuration = `${clamp(dist / 140, 2, 8)}s`;
+  });
 });
 
 /* ---------- Toolkit sphere tags ---------- */
@@ -98,8 +123,9 @@ $$('[data-split]').forEach(el => {
 /* ---------- Scrub-reveal words ---------- */
 const scrubEl = $('[data-scrub]');
 const scrubWords = (() => {
+  const hl = (scrubEl.dataset.hl || '').split(',').map(w => w.trim().toLowerCase()).filter(Boolean);
   const words = scrubEl.textContent.trim().split(/\s+/);
-  scrubEl.innerHTML = words.map(w => `<span class="w">${w}</span>`).join(' ');
+  scrubEl.innerHTML = words.map(w => `<span class="w${hl.includes(w.toLowerCase()) ? ' hl' : ''}">${w}</span>`).join(' ');
   return $$('.w', scrubEl);
 })();
 
@@ -122,7 +148,7 @@ const io = new IntersectionObserver(entries => {
     io.unobserve(e.target);
   });
 }, { threshold: 0.15 });
-$$('[data-reveal], .contact__title, .stats').forEach(el => io.observe(el));
+$$('[data-reveal], .contact__title').forEach(el => io.observe(el));
 
 function countUp(el) {
   const target = +el.dataset.count, dur = reduceMotion ? 0 : 1600, t0 = performance.now();
@@ -136,7 +162,7 @@ function countUp(el) {
 
 /* ---------- 3D tilt ---------- */
 function bindTilt(el) {
-  const max = el.classList.contains('stat') ? 10 : 8;
+  const max = el.classList.contains('idcard') ? 14 : el.classList.contains('tile') ? 7 : 8;
   el.addEventListener('pointermove', e => {
     if (e.pointerType === 'touch') return;
     const r = el.getBoundingClientRect();
@@ -294,6 +320,12 @@ function frame(now) {
   }
   state.morph = lerp(state.morph, target, 0.035);
 
+  {
+    let cur = labTabs[0];
+    labGroups.forEach((g, i) => { if (g.getBoundingClientRect().top < innerHeight * 0.45) cur = labTabs[i]; });
+    if (cur !== labActive) { labActive = cur; setLabInk(cur); }
+  }
+
   renderSphere();
   if (gl.render) gl.render(now, y);
   requestAnimationFrame(frame);
@@ -435,7 +467,7 @@ async function initGL() {
     orbMat.uniforms.uTime.value = t;
 
     // core fades/shrinks as the field morphs away from the sphere
-    const coreVis = clamp(1 - m * 1.4);
+    const coreVis = clamp(1 - m * 2.2);
     core.visible = coreVis > 0.01;
     core.scale.setScalar(0.35 + 0.65 * coreVis);
     ico.material.opacity = 0.35 * coreVis; linkMat.opacity = 0.18 * coreVis;
@@ -451,7 +483,9 @@ async function initGL() {
     linkGeo.attributes.position.needsUpdate = true;
 
     // hero: field sits right; scroll pushes camera; mouse adds parallax
-    const heroShift = isNarrow() ? 0 : 2.2 * clamp(1 - y / innerHeight);
+    // park the orb at ~70% of the viewport width, whatever the aspect ratio
+    const halfW = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 9 * camera.aspect;
+    const heroShift = innerWidth <= 1100 ? 0 : halfW * 0.42 * clamp(1 - y / innerHeight);
     points.position.x = lerp(points.position.x, heroShift * (1 - clamp(m)), 0.08);
     core.position.x = points.position.x;
     points.rotation.y = t * 0.05 + (1 - clamp(m)) * y * 0.0006;
@@ -468,6 +502,11 @@ async function initGL() {
 }
 
 /* ---------- Preloader → start ---------- */
+// The loader plays on every visit: start at the top, and replay it when the
+// browser restores the page from its back/forward cache.
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+window.scrollTo(0, 0);
+window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 document.body.classList.add('is-loading');
 const loaderCount = $('#loaderCount'), loaderBar = $('#loaderBar');
 let loadP = 0, loadTarget = 0.6;
@@ -477,16 +516,20 @@ Promise.all([glReady, document.fonts?.ready ?? Promise.resolve()]).then(() => { 
 // hard cap so a slow CDN never blocks the page
 setTimeout(() => { loadTarget = 1; }, 4500);
 
-let lastLoadT = performance.now();
+const LOADER_MIN_MS = 2600, loadStart = performance.now();
 (function loadTick() {
-  const now = performance.now(), dt = Math.min(0.1, (now - lastLoadT) / 1000); lastLoadT = now;
-  loadP = reduceMotion ? loadTarget : Math.min(loadTarget, loadP + dt * (loadTarget === 1 ? 1.6 : 0.5));
+  const elapsed = performance.now() - loadStart;
+  // never faster than the minimum duration, never ahead of real readiness
+  const timeCap = 1 - Math.pow(1 - clamp(elapsed / LOADER_MIN_MS), 2.2);
+  loadP = Math.min(loadTarget, timeCap);
+  if (loadTarget === 1 && elapsed >= LOADER_MIN_MS) loadP = 1;
   loaderCount.textContent = Math.round(loadP * 100);
   loaderBar.style.width = `${loadP * 100}%`;
   if (loadP >= 1) {
     $('#loader').classList.add('done');
     document.body.classList.remove('is-loading');
     layout();
+    if (location.hash && document.querySelector(location.hash)) setTimeout(() => document.querySelector(location.hash).scrollIntoView({ behavior: 'smooth' }), 400);
     setTimeout(() => $$('.hero [data-split]').forEach(el => el.closest('.hero__title').classList.add('is-in')), 250);
     return;
   }
