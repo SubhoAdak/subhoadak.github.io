@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subhagato Adak — Principal GenAI Lead</title>
+<meta name="description" content="Subhagato Adak — Principal GenAI Lead. Enterprise AI architecture, governed agent platforms, AI product and decision intelligence.">
+<meta property="og:title" content="Subhagato Adak — Principal GenAI Lead">
+<meta property="og:description" content="Enterprise GenAI architecture, governed agents, AI product and decision intelligence.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://subhoadak.github.io/">
+<meta name="theme-color" content="#06070a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2306070a'/%3E%3Ctext x='50%25' y='56%25' text-anchor='middle' dominant-baseline='middle' font-family='Arial' font-weight='700' font-size='28' fill='%237CF5D2'%3ESA%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+
+<!-- Preloader -->
+<div class="loader" id="loader" aria-hidden="true">
+  <div class="loader__inner">
+    <div class="loader__label mono">initialising agents</div>
+    <div class="loader__count"><span id="loaderCount">0</span><span class="loader__pct">%</span></div>
+    <div class="loader__bar"><i id="loaderBar"></i></div>
+  </div>
+</div>
+
+<canvas id="gl" aria-hidden="true"></canvas>
+<div class="grain" aria-hidden="true"></div>
+<div class="vignette" aria-hidden="true"></div>
+
+<div class="cursor" aria-hidden="true"><div class="cursor__dot"></div><div class="cursor__ring"></div></div>
+<div class="progress" aria-hidden="true"><i id="progressBar"></i></div>
+
+<header class="nav">
+  <a href="#top" class="nav__logo" data-magnetic>S<span>/</span>A</a>
+  <nav class="nav__links">
+    <a href="#about">About</a>
+    <a href="#journey">Journey</a>
+    <a href="#subsystem">Subsystem</a>
+    <a href="#products">Products</a>
+    <a href="#lab">Lab</a>
+    <a href="#contact">Contact</a>
+  </nav>
+  <a href="#contact" class="nav__cta" data-magnetic><span class="pulse"></span>Open to conversations</a>
+</header>
+
+<main id="top">
+
+<!-- HERO -->
+<section class="hero" data-morph="0" id="hero">
+  <div class="hero__meta mono parallax" data-speed="-0.15">
+    <span>Pune, India</span><span>·</span><span id="clock">--:-- IST</span>
+  </div>
+  <h1 class="hero__title">
+    <span class="line"><span class="word" data-split>Subhagato</span></span>
+    <span class="line line--indent"><span class="word serif" data-split>Adak</span></span>
+  </h1>
+  <div class="hero__row">
+    <p class="hero__role parallax" data-speed="0.08">
+      <span class="mono tag">Principal GenAI Lead</span>
+      I make enterprise AI that is <em class="serif">governed</em>, <em class="serif">measurable</em> and ready for production. That covers agent platforms, AI products and decision intelligence.
+    </p>
+    <div class="hero__scroll mono parallax" data-speed="0.2">
+      <span>Scroll</span><i></i>
+    </div>
+  </div>
+  <div class="hero__float hero__float--a parallax" data-speed="-0.35"><span class="mono">intent → route → orchestrate</span></div>
+  <div class="hero__float hero__float--b parallax" data-speed="-0.55"><span class="mono">eval · guardrails · audit</span></div>
+  <div class="hero__float hero__float--c parallax" data-speed="-0.25"><span class="mono">human-in-the-loop ✓</span></div>
+</section>
+
+<!-- MARQUEE -->
+<section class="marquee" aria-label="Areas of expertise">
+  <div class="marquee__row" data-dir="1">
+    <div class="marquee__inner">
+      <span>Enterprise AI Architecture</span><b>✦</b><span class="serif">Agentic Workflows</span><b>✦</b><span>Responsible AI</span><b>✦</b><span class="serif">LLMOps</span><b>✦</b><span>Decision Intelligence</span><b>✦</b><span class="serif">Market Mix Modeling</span><b>✦</b>
+    </div>
+  </div>
+  <div class="marquee__row marquee__row--alt" data-dir="-1">
+    <div class="marquee__inner">
+      <span class="serif">Multi-Agent Systems</span><b>◆</b><span>Evaluation Frameworks</span><b>◆</b><span class="serif">Guardrails</span><b>◆</b><span>AI Product Strategy</span><b>◆</b><span class="serif">Observability</span><b>◆</b><span>RAG &amp; Knowledge Graphs</span><b>◆</b>
+    </div>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section class="about" id="about" data-morph="0.5">
+  <div class="section-label mono"><span>01</span> Profile</div>
+  <p class="about__text" data-scrub>
+    For nine years I have taken AI from idea to production. I have turned unclear business questions into products that hold up under audit. I built a GenAI function from nothing. I designed a reusable control layer that lets AI agents ship safely. I work with Legal, Privacy and Security so that responsible AI is part of how products get built.
+  </p>
+  <div class="stats">
+    <div class="stat" data-tilt><div class="stat__num"><span data-count="9">0</span>+</div><div class="stat__label mono">years from AI concept to production</div></div>
+    <div class="stat" data-tilt><div class="stat__num"><span data-count="50">0</span>%</div><div class="stat__label mono">smart-assistant accuracy lift</div></div>
+    <div class="stat" data-tilt><div class="stat__num">$<span data-count="15">0</span>M</div><div class="stat__label mono">consulting win enabled by an AI IP I originated</div></div>
+    <div class="stat" data-tilt><div class="stat__num">₹<span data-count="1">0</span>B</div><div class="stat__label mono">cost reduction from a media mix model</div></div>
+    <div class="stat" data-tilt><div class="stat__num"><span data-count="200">0</span></div><div class="stat__label mono">datasets under governed assistant use</div></div>
+    <div class="stat" data-tilt><div class="stat__num"><span data-count="9">0</span></div><div class="stat__label mono">member GenAI team built from zero</div></div>
+  </div>
+</section>
+
+<!-- JOURNEY: horizontal -->
+<section class="journey" id="journey" data-morph="1">
+  <div class="journey__sticky">
+    <div class="journey__head">
+      <div class="section-label mono"><span>02</span> Journey</div>
+      <h2 class="h2">From <span class="serif">media mix</span> to <span class="serif">governed agents</span></h2>
+    </div>
+    <div class="journey__track" id="track">
+      <article class="job" data-tilt>
+        <div class="job__year">2025</div>
+        <div class="job__top mono"><span>NIQ</span><span>09/2025 — Present</span></div>
+        <h3>Principal GenAI Lead</h3>
+        <ul>
+          <li>Owns enterprise GenAI strategy, target architecture, governance and roadmap across AI agents and decision-intelligence platforms.</li>
+          <li>Built the GenAI capability from scratch and leads a 9-member team covering product, data science, engineering and domain expertise.</li>
+          <li>Product Owner for <strong>Cadence AI</strong>, the governed AI surface of the Cadence MMM product.</li>
+        </ul>
+        <div class="chips"><i>AI Strategy</i><i>Agent Platforms</i><i>Responsible AI</i></div>
+      </article>
+      <article class="job" data-tilt>
+        <div class="job__year">2024</div>
+        <div class="job__top mono"><span>Mondelez International</span><span>09/2024 — 08/2025</span></div>
+        <h3>Manager, Data Scientist</h3>
+        <ul>
+          <li>Defined global GenAI strategy, target architecture and vendor-assessment criteria for a unified smart-assistant platform.</li>
+          <li>Lifted assistant accuracy <strong>50%</strong> and enabled governed use across <strong>200 datasets</strong>.</li>
+          <li>AMEA technical lead for GenAI assistants; took two analytics products from ideation to production.</li>
+        </ul>
+        <div class="chips"><i>Smart Assistants</i><i>Retrieval</i><i>Evaluation</i></div>
+      </article>
+      <article class="job" data-tilt>
+        <div class="job__year">2023</div>
+        <div class="job__top mono"><span>Bain &amp; Company</span><span>01/2023 — 09/2024</span></div>
+        <h3>Manager / Lead, Insights &amp; Data Science</h3>
+        <ul>
+          <li>Launched GenAI products for wealth management and insurance claims, raising engagement <strong>30%</strong> for BFSI clients in Singapore and Australia.</li>
+          <li>Built 15+ GenAI proofs of concept across eight industries; an AI IP I originated helped win a <strong>$15M</strong> case.</li>
+          <li>Mentored 10+ developers and data engineers.</li>
+        </ul>
+        <div class="chips"><i>BFSI</i><i>GenAI Products</i><i>Consulting</i></div>
+      </article>
+      <article class="job" data-tilt>
+        <div class="job__year">2021</div>
+        <div class="job__top mono"><span>NIQ</span><span>03/2021 — 12/2022</span></div>
+        <h3>Lead Analyst, Advanced Analytics</h3>
+        <ul>
+          <li>Led a <strong>$1M</strong> AI/ML penetration-model program and delivered it ahead of schedule.</li>
+          <li>Built an AI-driven carryover algorithm for a pharma client on a $300K budget.</li>
+          <li>Built reusable pre-modeling tooling that improved efficiency by <strong>20%</strong>.</li>
+        </ul>
+        <div class="chips"><i>ML Programs</i><i>Pharma</i><i>Tooling</i></div>
+      </article>
+      <article class="job" data-tilt>
+        <div class="job__year">2020</div>
+        <div class="job__top mono"><span>Shell</span><span>01/2020 — 03/2021</span></div>
+        <h3>Associate Data Scientist</h3>
+        <ul>
+          <li>Raised customer acquisition <strong>10%</strong> across 10 markets through segmentation and contact-strategy optimisation.</li>
+          <li>Redesigned KPI frameworks with 11 market teams.</li>
+          <li>Ran cross-vendor A/B tests on COVID-era behaviour across five markets.</li>
+        </ul>
+        <div class="chips"><i>CRM Analytics</i><i>Experimentation</i></div>
+      </article>
+      <article class="job" data-tilt>
+        <div class="job__year">2018</div>
+        <div class="job__top mono"><span>Nielsen</span><span>04/2018 — 12/2019</span></div>
+        <h3>Executive, Advanced Analytics Consulting</h3>
+        <ul>
+          <li>Built a media mix model that contributed to <strong>₹1B</strong> in cost reduction and a <strong>17%</strong> conversion uplift.</li>
+          <li>Built ML proofs of concept that helped secure a ₹4.5M MMM engagement.</li>
+          <li>Built an R Shiny data-synergy platform for a Japanese automaker.</li>
+        </ul>
+        <div class="chips"><i>Media Mix</i><i>R Shiny</i><i>ML POCs</i></div>
+      </article>
+      <div class="job job--end">
+        <span class="serif">and the next chapter</span>
+        <span class="mono">is being written ↗</span>
+      </div>
+    </div>
+    <div class="journey__rail"><i id="railBar"></i></div>
+  </div>
+</section>
+
+<!-- SUBSYSTEM: exploding 3D stack -->
+<section class="subsystem" id="subsystem" data-morph="0">
+  <div class="subsystem__sticky">
+    <div class="subsystem__copy">
+      <div class="section-label mono"><span>03</span> Signature work</div>
+      <h2 class="h2">The Enterprise <span class="serif">AI Subsystem</span></h2>
+      <p class="muted">A reusable control layer that sits between users and agents. Each request passes through every layer in a fixed order. That makes deployments repeatable, auditable and safe to scale.</p>
+      <ol class="layers-list" id="layersList">
+        <li>Intent classification</li>
+        <li>Deterministic routing</li>
+        <li>Orchestration</li>
+        <li>Tool / API contracts</li>
+        <li>Prompt controls</li>
+        <li>Evaluation</li>
+        <li>Guardrails</li>
+        <li>Audit trail &amp; human approval</li>
+        <li>Observability &amp; release monitoring</li>
+      </ol>
+    </div>
+    <div class="stack-scene">
+      <div class="stack" id="stack">
+        <div class="plane"><span>01 · intent</span></div>
+        <div class="plane"><span>02 · route</span></div>
+        <div class="plane"><span>03 · orchestrate</span></div>
+        <div class="plane"><span>04 · tools</span></div>
+        <div class="plane"><span>05 · prompts</span></div>
+        <div class="plane"><span>06 · evaluate</span></div>
+        <div class="plane"><span>07 · guard</span></div>
+        <div class="plane"><span>08 · approve</span></div>
+        <div class="plane"><span>09 · observe</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PRODUCTS -->
+<section class="products" id="products" data-morph="0.5">
+  <div class="section-label mono"><span>04</span> Selected AI products</div>
+  <h2 class="h2">Shipped, <span class="serif">governed</span>, used.</h2>
+  <div class="cards">
+    <article class="card" data-tilt>
+      <div class="card__glare"></div>
+      <div class="card__idx mono">P—01</div>
+      <h3>Cadence AI</h3>
+      <p>The governed AI surface of the Cadence product. It covers Market Mix Modeling diagnostics, model planning, feature engineering, simulation, interpretation and executive recommendations.</p>
+      <div class="chips"><i>Product Owner</i><i>MMM</i><i>Agents</i></div>
+    </article>
+    <article class="card" data-tilt>
+      <div class="card__glare"></div>
+      <div class="card__idx mono">P—02</div>
+      <h3>Enterprise AI Subsystem</h3>
+      <p>A control and orchestration layer for intent routing, tool contracts, evaluation, guardrails, approvals and monitoring. It cuts duplicated work and makes agent deployments safer.</p>
+      <div class="chips"><i>Architecture</i><i>LLMOps</i><i>Governance</i></div>
+    </article>
+    <article class="card" data-tilt>
+      <div class="card__glare"></div>
+      <div class="card__idx mono">P—03</div>
+      <h3>AI Wealth Management Engine</h3>
+      <p>Explainable GenAI recommendations with PDF curation, news intelligence, conversational assistance and portfolio rebalancing. It raised HNI engagement by <strong>30%</strong>.</p>
+      <div class="chips"><i>BFSI</i><i>Explainability</i></div>
+    </article>
+    <article class="card" data-tilt>
+      <div class="card__glare"></div>
+      <div class="card__idx mono">P—04</div>
+      <h3>Insurance Intelligence Assistant</h3>
+      <p>A GenAI assistant over about 1,000 claims documents. It answers queries in about 30 seconds and scored 100% accuracy on the defined test cases.</p>
+      <div class="chips"><i>RAG</i><i>Claims</i></div>
+    </article>
+  </div>
+</section>
+
+<!-- LAB -->
+<section class="lab" id="lab" data-morph="2">
+  <div class="section-label mono"><span>05</span> Open-source lab</div>
+  <h2 class="h2">Research, <span class="serif">in the open</span></h2>
+  <p class="muted lab__intro">Side projects where I test ideas in multi-agent orchestration, retrieval, governance and model operations.</p>
+  <div class="repos" id="repos"></div>
+</section>
+
+<!-- STACK sphere -->
+<section class="stackx" data-morph="2">
+  <div class="stackx__copy">
+    <div class="section-label mono"><span>06</span> Toolkit</div>
+    <h2 class="h2">The <span class="serif">toolkit</span></h2>
+    <p class="muted">Drag or move your pointer to rotate it.</p>
+  </div>
+  <div class="sphere" id="sphere" aria-label="Technology toolkit"></div>
+</section>
+
+<!-- EDUCATION -->
+<section class="edu" data-morph="0.5">
+  <div class="section-label mono"><span>07</span> Foundations</div>
+  <div class="edu__grid">
+    <div class="edu__item" data-reveal><span class="mono">2015 — 2016</span><h4>MSc, Global Business Management</h4><p>Rennes School of Business, France · Top student, January cohort</p></div>
+    <div class="edu__item" data-reveal><span class="mono">2011 — 2013</span><h4>ME, Software Engineering</h4><p>Birla Institute of Technology, Mesra</p></div>
+    <div class="edu__item" data-reveal><span class="mono">2007 — 2011</span><h4>BTech, Computer Science &amp; Engineering</h4><p>Techno India College of Technology</p></div>
+    <div class="edu__item" data-reveal><span class="mono">Certifications</span><h4>Deep Learning · Machine Learning</h4><p>Udacity Nanodegree · Stanford / Coursera · Data Brio Academy</p></div>
+    <div class="edu__item" data-reveal><span class="mono">Recognition</span><h4>Delivery Star of the Month</h4><p>Bain Expert Consulting (Dec 2023) · NIQ NA Analytics Star nominee · Nielsen South Asia Innovation nominee</p></div>
+    <div class="edu__item" data-reveal><span class="mono">Languages</span><h4>Bengali · Hindi · English</h4><p>Native · Native · Full professional</p></div>
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section class="contact" id="contact" data-morph="0">
+  <div class="section-label mono"><span>08</span> Contact</div>
+  <h2 class="contact__title">
+    <span class="line"><span class="word" data-split>Let's build</span></span>
+    <span class="line"><span class="word serif" data-split>governed AI.</span></span>
+  </h2>
+  <div class="contact__links">
+    <a class="btn" data-magnetic href="mailto:subhagatoadak.india@gmail.com"><span>Email me</span></a>
+    <a class="btn btn--ghost" data-magnetic href="https://www.linkedin.com/in/subhagatoadak" target="_blank" rel="noopener"><span>LinkedIn ↗</span></a>
+    <a class="btn btn--ghost" data-magnetic href="https://github.com/Subhagatoadak" target="_blank" rel="noopener"><span>GitHub ↗</span></a>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <div class="footer__genai">
+    <div class="footer__badge mono"><span class="pulse"></span>Built with GenAI</div>
+    <p>I designed and built this site <span class="serif">with Generative AI</span>. As a GenAI Lead, I build with the tools I lead.</p>
+  </div>
+  <div class="footer__row mono">
+    <span>© <span id="year">2026</span> Subhagato Adak</span>
+    <span>Three.js · WebGL · CSS 3D · vanilla JS</span>
+    <a href="#top">Back to top ↑</a>
+  </div>
+</footer>
+
+<script type="module" src="assets/main.js"></script>
+</body>
+</html>
