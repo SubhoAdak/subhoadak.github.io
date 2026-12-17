@@ -22,6 +22,9 @@ const POLICY = {
   'act.on_behalf':      { decision: 'deny',     text: 'Send email or messages for you' },
   'data.collect':       { decision: 'deny',     text: 'Track, record or store anything about you' },
   'model.call':         { decision: 'deny',     text: 'Call an AI model (every line is pre-approved)' },
+  'agent.emote':        { decision: 'allow',    text: 'Show emotion (cosmetic only, changes nothing)' },
+  'agent.retaliate':    { decision: 'deny',     text: 'Retaliate against you, however annoyed (never)' },
+  'agent.wellbeing':    { decision: 'allow',    text: 'Cool an over-stimulated agent down' },
 };
 const COLORS = { allow: 0x7cf5d2, approval: 0xffb86b, deny: 0xff5d6c };
 
@@ -100,6 +103,8 @@ const M = {
   glass: new THREE.MeshPhysicalMaterial({ color: 0x04060a, metalness: 0.6, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.02 }),
   glow: new THREE.MeshBasicMaterial({ color: 0x7cf5d2 }),
   amber: new THREE.MeshBasicMaterial({ color: 0xffb86b }),
+  eye: new THREE.MeshBasicMaterial({ color: 0x7cf5d2 }),
+  core: new THREE.MeshBasicMaterial({ color: 0x7cf5d2 }),
   thrust: new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 }, uPow: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
@@ -130,8 +135,8 @@ function buildNavi() {
   // torso
   const torso = mesh(new THREE.CapsuleGeometry(15, 16, 10, 32), M.shell, 0, 26, 0); torso.scale.set(1.12, 1, 0.86); body.add(torso);
   const plate = mesh(new THREE.CylinderGeometry(7.5, 7.5, 2, 40), M.glass, 0, 30, 12.2); plate.rotation.x = Math.PI / 2; body.add(plate);
-  const core = mesh(new THREE.SphereGeometry(4, 24, 16), M.glow, 0, 30, 13.4); body.add(core);
-  const coreRing = mesh(new THREE.TorusGeometry(6, 0.7, 10, 40), M.glow, 0, 30, 13.4); body.add(coreRing);
+  const core = mesh(new THREE.SphereGeometry(4, 24, 16), M.core, 0, 30, 13.4); body.add(core);
+  const coreRing = mesh(new THREE.TorusGeometry(6, 0.7, 10, 40), M.core, 0, 30, 13.4); body.add(coreRing);
   const belt = mesh(new THREE.TorusGeometry(15.5, 1.4, 12, 48), M.dark, 0, 15, 0); belt.rotation.x = Math.PI / 2; belt.scale.set(1.1, 0.86, 1); body.add(belt);
 
   // neck + head
@@ -144,7 +149,7 @@ function buildNavi() {
   visorLine.rotation.set(Math.PI / 2, 0, -Math.PI / 2 - 1.05); visorLine.scale.set(1.08, 1, 1); head.add(visorLine);
   const eyes = new THREE.Group(); eyes.position.set(0, 15.5, 20.9); head.add(eyes);
   const eyeGeo = new THREE.CapsuleGeometry(2.3, 3.2, 4, 12);
-  const eyeL = mesh(eyeGeo, M.glow, -6.8, 0, 0), eyeR = mesh(eyeGeo, M.glow, 6.8, 0, 0);
+  const eyeL = mesh(eyeGeo, M.eye, -6.8, 0, 0), eyeR = mesh(eyeGeo, M.eye, 6.8, 0, 0);
   eyeL.rotation.z = eyeR.rotation.z = Math.PI / 2; eyes.add(eyeL, eyeR);
   for (const s of [-1, 1]) {
     const ear = mesh(new THREE.CylinderGeometry(5.2, 5.2, 4, 28), M.dark, s * 21.6, 15, 0); ear.rotation.z = Math.PI / 2; head.add(ear);
@@ -168,7 +173,7 @@ function buildNavi() {
     hand.add(mesh(new THREE.TorusGeometry(4.4, 0.55, 8, 24), M.glow));
     arms[s] = { shoulder, elbow, rz: s * 0.2, ez: 0, rx: 0 };
   }
-  return { root, body, head, eyes, core, coreRing, cone, ring, tip, arms };
+  return { root, body, head, eyes, eyeL, eyeR, core, coreRing, cone, ring, tip, arms };
 }
 
 /* ---------------- SENTRY: guardrail drone ---------------- */
@@ -189,6 +194,12 @@ function buildSentry() {
 
 const navi = buildNavi(), sentry = buildSentry();
 scene.add(navi.root, sentry.root);
+const steamTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.95)'); r.addColorStop(.5, 'rgba(255,220,220,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const steam = Array.from({ length: 18 }, () => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: steamTex, transparent: true, opacity: 0, depthWrite: false }));
+  scene.add(sp); return { sp, life: 0, vx: 0, vy: 0 }; });
+let steamNext = 0;
 const naviScale = coarse || W < 700 ? 0.9 : 1.4;
 navi.root.scale.setScalar(naviScale);
 sentry.root.scale.setScalar(naviScale);
@@ -202,6 +213,8 @@ const S = {
   wave: 0, point: null, blink: 0, thinking: false,
   sentry: { x: W, y: H, check: null },
   busy: false, log: [], hinted: new Set(), lastHint: 0, toured: false, greeted: false,
+  anger: 0, level: 0, reacting: false, tantrum: 0, sulk: 0, flinch: 0,
+  press: null, dragging: false, dragDist: 0, pokes: [], saidWhoa: false,
 };
 const dock = () => (W < 700 ? { x: W - 58, y: H - (bubble.classList.contains('show') ? (bubble.offsetHeight || 170) + 150 : 120) } : { x: W - 110, y: H - 150 });
 
@@ -354,7 +367,97 @@ async function menu() {
   if (v === 'log') openDrawer(true);
   hush();
 }
-hit.addEventListener('click', menu);
+/* ---------------- Drag & poke: NAVI has feelings (cosmetic, still governed) ---------------- */
+hit.style.touchAction = 'none';
+hit.addEventListener('pointerdown', e => {
+  if (!S.on) return;
+  S.press = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: 0 };
+  hit.setPointerCapture(e.pointerId);
+});
+hit.addEventListener('pointermove', e => {
+  const pr = S.press; if (!pr) return;
+  if (e.pointerType === 'mouse' && e.buttons === 0) return release();   // button already up: never stay stuck
+  const d = Math.hypot(e.clientX - pr.lx, e.clientY - pr.ly);
+  pr.moved += d; pr.lx = e.clientX; pr.ly = e.clientY;
+  if (pr.moved < 8) return;
+  if (!S.dragging) {
+    S.dragging = true; hit.classList.add('grabbing');
+    if (S.mode === 'tour') endTourQuietly();
+    if (!S.reacting && S.anger < 0.3 && !S.saidWhoa) { S.saidWhoa = true; say('Whoa! Where are we going?'); }
+  }
+  S.vel.x = e.clientX - S.pos.x; S.vel.y = (e.clientY + 34 * naviScale) - S.pos.y;
+  S.pos.x = e.clientX; S.pos.y = e.clientY + 34 * naviScale;
+  S.dragDist += d;
+  if (S.tantrum < performance.now()) S.anger = Math.min(1.25, S.anger + d * 0.0002);
+});
+function release() {
+  const pr = S.press; S.press = null; hit.classList.remove('grabbing');
+  if (!pr) return;
+  if (!S.dragging) { poke(); return; }
+  S.dragging = false; S.saidWhoa = false;
+  // stay where dropped for a while instead of chasing the cursor again
+  S.vel.x = S.vel.y = 0;
+  S.park = { x: clamp(S.pos.x, 60, W - 60), y: clamp(S.pos.y, 110, H - 80), until: performance.now() + 12000 };
+  if (!S.reacting && S.anger < 0.3) { say('Thanks for the ride. I will wait right here.'); setTimeout(() => { if (!S.busy && !S.reacting) hush(); }, 2000); }
+}
+hit.addEventListener('pointerup', release);
+hit.addEventListener('pointercancel', release);
+hit.addEventListener('lostpointercapture', release);
+addEventListener('pointerup', release);
+addEventListener('blur', release);
+document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
+hit.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); menu(); } });
+
+function poke() {
+  const now = performance.now();
+  S.flinch = now + 260;
+  S.pokes = S.pokes.filter(t => now - t < 2600); S.pokes.push(now);
+  if (S.pokes.length === 1 && !S.busy && !S.reacting && S.anger < 0.3) return menu();
+  if (S.tantrum < now) S.anger = Math.min(1.25, S.anger + 0.24);
+}
+function endTourQuietly() { S.mode = coarse ? 'dock' : 'follow'; S.point = null; S.busy = false; }
+
+const LINES = {
+  annoyed: ['Hey. That tickles.', 'Hmm. Personal space, please.', 'I felt that.'],
+  annoyedDrag: ['Okay, okay. Put me down, please.', 'I can fly on my own, you know.'],
+  angry: ['Stop poking me. I am logging this.', 'I am a guide, not a stress ball.', 'One more poke and I file an incident report.'],
+  angryDrag: ['PUT. ME. DOWN.', 'This is NOT in my policy.', 'I am getting motion sick. And ANGRY.'],
+};
+const pick = a => a[(Math.random() * a.length) | 0];
+
+async function react(level) {
+  S.reacting = true; S.busy = false;
+  if (S.mode === 'tour' || S.mode === 'talk') endTourQuietly();
+  const drag = S.dragging;
+  if (level === 1) {
+    logEntry('NAVI', 'agent.emote(annoyed)', 'agent.emote', 'allow');
+    await say(pick(drag ? LINES.annoyedDrag : LINES.annoyed));
+    await sleep(1800);
+  } else if (level === 2) {
+    logEntry('NAVI', 'agent.emote(angry)', 'agent.emote', 'allow');
+    await say(pick(drag ? LINES.angryDrag : LINES.angry));
+    await sleep(2200);
+  } else {
+    // full tantrum, still inside the guardrails
+    S.tantrum = performance.now() + 4200;
+    logEntry('NAVI', 'agent.emote(tantrum)', 'agent.emote', 'allow');
+    await say("THAT'S IT! I've had ENOUGH!");
+    await sleep(1300);
+    await govern({ intent: 'retaliate(close_your_tab)', policy: 'agent.retaliate' });
+    await say('I tried to close your tab. SENTRY said no. Everything is logged. EVERYTHING.');
+    await sleep(2300);
+    S.sentry.check = { color: COLORS.approval, until: performance.now() + 1300 };
+    logEntry('SENTRY', 'agent.cooldown(NAVI)', 'agent.wellbeing', 'allow');
+    S.tantrum = 0; S.sulk = performance.now() + 3800;
+    await say("I'm not talking to you. For three seconds.");
+    await sleep(3900);
+    S.anger = 0.12; S.level = 0;
+    await say("...Fine. I'm calm. Still governed. Please be gentle with me.");
+    await sleep(2600);
+  }
+  S.reacting = false;
+  if (!S.busy) hush();
+}
 
 /* ---------------- Context hints (hover), once each, never during the tour ---------------- */
 function hintable(el, id, fn) {
@@ -427,6 +530,7 @@ function tick(now) {
 
   // where NAVI wants to be
   if (!S.on) S.target = { x: W + 200, y: S.pos.y };
+  else if (S.park && S.park.until > now && S.mode !== 'tour') S.target = { x: S.park.x, y: S.park.y };
   else if (S.mode === 'follow') {
     const idle = now - S.mouse.t > 2200;
     const side = S.mouse.x > W * 0.55 ? -1 : 1;
@@ -435,35 +539,50 @@ function tick(now) {
       : { x: clamp(S.mouse.x + side * 120, 70, W - 70), y: clamp(S.mouse.y + 40, 130, H - 90) };
   } else if (S.mode === 'dock' || ((S.mode === 'tour' || S.mode === 'talk') && W < 700)) S.target = dock();
 
-  // spring motion
-  const k = S.mode === 'tour' ? 0.03 : 0.018, damp = 0.84;
-  S.vel.x = (S.vel.x + (S.target.x - S.pos.x) * k) * damp;
-  S.vel.y = (S.vel.y + (S.target.y - S.pos.y) * k) * damp;
-  if (reduceMotion) { S.pos.x = S.target.x; S.pos.y = S.target.y; S.vel.x = S.vel.y = 0; }
-  S.pos.x += S.vel.x; S.pos.y += S.vel.y;
-  const bob = reduceMotion ? 0 : Math.sin(t * 2.1) * 5;
+  // mood: anger fades when left alone; level changes trigger a reaction
+  const tantrumOn = S.tantrum > now, sulkOn = S.sulk > now;
+  if (!S.dragging && !tantrumOn && !S.reacting) S.anger = Math.max(0, S.anger - dt * 0.05);
+  const lvl = S.anger >= 1 ? 3 : S.anger >= 0.6 ? 2 : S.anger >= 0.3 ? 1 : 0;
+  if (lvl > S.level && !S.reacting && S.on) { S.level = lvl; react(lvl); }
+  else if (lvl < S.level && !S.reacting) S.level = lvl;
+  const ang = tantrumOn ? 1 : clamp(S.anger / 0.9, 0, 1);
+
+  // spring motion (unless you are holding NAVI)
+  if (!S.dragging) {
+    const k = S.mode === 'tour' ? 0.03 : 0.018, damp = 0.84;
+    S.vel.x = (S.vel.x + (S.target.x - S.pos.x) * k) * damp;
+    S.vel.y = (S.vel.y + (S.target.y - S.pos.y) * k) * damp;
+    if (reduceMotion) { S.pos.x = S.target.x; S.pos.y = S.target.y; S.vel.x = S.vel.y = 0; }
+    S.pos.x += S.vel.x; S.pos.y += S.vel.y;
+  } else { S.vel.x *= 0.6; S.vel.y *= 0.6; }
+  const bob = reduceMotion ? 0 : tantrumOn ? Math.abs(Math.sin(t * 16)) * -10 : Math.sin(t * 2.1) * 5;
   navi.root.position.copy(toWorld(S.pos.x, S.pos.y + bob));
+  if (tantrumOn && !reduceMotion) { navi.root.position.x += Math.sin(t * 55) * 4; navi.root.position.y += Math.cos(t * 47) * 2; }
 
   // body: bank into motion, turn slightly toward the cursor
   const dx = S.mouse.x - S.pos.x, dy = S.mouse.y - (S.pos.y - 40 * naviScale);
-  navi.body.rotation.z = lerp(navi.body.rotation.z, clamp(-S.vel.x * 0.025, -0.4, 0.4), 0.12);
+  navi.body.rotation.z = lerp(navi.body.rotation.z, clamp(-S.vel.x * 0.025, -0.4, 0.4) + (tantrumOn ? Math.sin(t * 38) * 0.16 : 0) + (S.dragging ? Math.sin(t * 9) * 0.12 : 0), tantrumOn ? 0.5 : 0.12);
   navi.body.rotation.x = lerp(navi.body.rotation.x, clamp(Math.abs(S.vel.x) * 0.01, 0, 0.25), 0.1);
-  navi.body.rotation.y = lerp(navi.body.rotation.y, clamp(dx / 900, -0.45, 0.45), 0.08);
+  navi.body.rotation.y = lerp(navi.body.rotation.y, sulkOn ? Math.PI * 0.9 : clamp(dx / 900, -0.45, 0.45), sulkOn ? 0.06 : 0.08);
 
   // head + eyes track the cursor
   navi.head.rotation.y = lerp(navi.head.rotation.y, clamp(dx / 520, -0.55, 0.55), 0.12);
-  navi.head.rotation.x = lerp(navi.head.rotation.x, clamp(dy / 520, -0.45, 0.5), 0.14);
-  navi.head.rotation.z = lerp(navi.head.rotation.z, S.thinking ? Math.sin(t * 6) * 0.12 : 0, 0.1);
+  navi.head.rotation.x = lerp(navi.head.rotation.x, sulkOn ? 0.35 : S.flinch > now ? -0.4 : clamp(dy / 520, -0.45, 0.5) + ang * 0.12, S.flinch > now ? 0.5 : 0.14);
+  navi.head.rotation.z = lerp(navi.head.rotation.z, tantrumOn ? Math.sin(t * 30) * 0.22 : S.thinking ? Math.sin(t * 6) * 0.12 : 0, tantrumOn ? 0.5 : 0.1);
   navi.eyes.position.x = lerp(navi.eyes.position.x, clamp(dx / 160, -2, 2), 0.2);
   // blink
   if (now > S.blink) S.blink = now + 2500 + Math.random() * 3000;
   const blinking = S.blink - now < 130;
-  navi.eyes.scale.y = lerp(navi.eyes.scale.y, blinking ? 0.1 : 1, 0.5);
+  navi.eyes.scale.y = lerp(navi.eyes.scale.y, blinking ? 0.1 : 1 - ang * 0.5, 0.5);
+  navi.eyeL.rotation.z = lerp(navi.eyeL.rotation.z, Math.PI / 2 - ang * 0.55, 0.2);
+  navi.eyeR.rotation.z = lerp(navi.eyeR.rotation.z, Math.PI / 2 + ang * 0.55, 0.2);
+  M.eye.color.setRGB(lerp(0.49, 1.0, ang), lerp(0.96, 0.25, ang), lerp(0.82, 0.3, ang));
+  M.core.color.setRGB(lerp(0.49, 1.0, ang), lerp(0.96, 0.3 + (tantrumOn ? Math.sin(t * 20) * 0.2 : 0), ang), lerp(0.82, 0.32, ang));
 
   // glow: core pulse, antenna, thruster
-  const pulse = 1 + Math.sin(t * (S.thinking ? 14 : 3)) * 0.12;
+  const pulse = 1 + Math.sin(t * (tantrumOn ? 22 : S.thinking ? 14 : 3 + ang * 8)) * (0.12 + ang * 0.1);
   navi.core.scale.setScalar(pulse); navi.coreRing.rotation.z = t * 1.5;
-  navi.tip.material.color.setHex(S.thinking && Math.sin(t * 20) > 0 ? 0xffffff : 0xffb86b);
+  navi.tip.material.color.setHex(ang > 0.5 ? (Math.sin(t * (tantrumOn ? 30 : 12)) > 0 ? 0xff3344 : 0x551111) : S.thinking && Math.sin(t * 20) > 0 ? 0xffffff : 0xffb86b);
   const speed = Math.hypot(S.vel.x, S.vel.y);
   navi.cone.scale.set(1, 1 + clamp(speed * 0.08, 0, 1.2) + Math.sin(t * 30) * 0.05, 1);
   M.thrust.uniforms.uTime.value = t; M.thrust.uniforms.uPow.value = 0.8 + clamp(speed * 0.05, 0, 0.9);
@@ -472,7 +591,11 @@ function tick(now) {
   for (const s of [-1, 1]) {
     const a = navi.arms[s];
     let rz = s * 0.2 + Math.sin(t * 1.6 + s) * 0.06, ez = s * 0.12, rx = 0;
-    if (S.wave > now && s === 1) { rz = 2.55; ez = 0.4 + Math.sin(t * 14) * 0.5; }
+    if (S.wave > now && s === 1 && ang < 0.3) { rz = 2.55; ez = 0.4 + Math.sin(t * 14) * 0.5; }
+    if (S.dragging && !tantrumOn) { rz = s * (1.9 + Math.sin(t * 12 + s * 2) * 0.45); ez = s * 0.5; }
+    else if (tantrumOn) { rz = s * (2.4 + Math.sin(t * 19 + s * 1.7) * 0.6); ez = Math.sin(t * 24 + s) * 0.9; }
+    else if (sulkOn) { rz = -s * 0.55; ez = -s * 1.5; rx = -1.1; }
+    else if (ang > 0.55) { rz = s * 0.75; ez = -s * 1.7; rx = 0.2; }
     if (S.point && S.point.until > now) {
       const px = S.point.x - S.pos.x, py = -(S.point.y - (S.pos.y - 20));
       if ((px < 0 && s === -1) || (px >= 0 && s === 1)) {
@@ -480,8 +603,27 @@ function tick(now) {
         rz = Math.atan2(px / len, -py / len) - navi.body.rotation.z; ez = 0; rx = -0.25;
       }
     }
-    a.rz = lerp(a.rz, rz, 0.12); a.ez = lerp(a.ez, ez, 0.15); a.rx = lerp(a.rx, rx, 0.12);
+    const sp = tantrumOn || S.dragging ? 0.35 : 0.12;
+    a.rz = lerp(a.rz, rz, sp); a.ez = lerp(a.ez, ez, sp + 0.03); a.rx = lerp(a.rx, rx, 0.12);
     a.shoulder.rotation.set(a.rx, 0, a.rz); a.elbow.rotation.z = a.ez;
+  }
+
+  // steam from the ears
+  if (ang > 0.5 && now > steamNext && !reduceMotion) {
+    steamNext = now + (tantrumOn ? 45 : 140);
+    const pf = steam.find(q => q.life <= 0);
+    if (pf) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      navi.head.localToWorld(v3.set(side * 25, 17, 0));
+      pf.sp.position.copy(v3); pf.life = 1; pf.vx = side * (20 + Math.random() * 30); pf.vy = 50 + Math.random() * 40;
+    }
+  }
+  for (const q of steam) {
+    if (q.life <= 0) { q.sp.material.opacity = 0; continue; }
+    q.life -= dt * 1.3;
+    q.sp.position.x += q.vx * dt * naviScale; q.sp.position.y += q.vy * dt * naviScale;
+    q.sp.scale.setScalar((8 + (1 - q.life) * 26) * naviScale);
+    q.sp.material.opacity = Math.max(0, q.life) * 0.8;
   }
 
   // SENTRY: orbit NAVI; fly out to check policy and flash its shield

@@ -544,7 +544,8 @@ section{padding:clamp(90px,14vh,160px) var(--pad);position:relative}
    ========================================================== */
 .agents__gl{position:fixed;inset:0;width:100vw;height:100vh;z-index:45;pointer-events:none}
 .agents.off .agents__gl{opacity:.0;transition:opacity .8s}
-.agents__hit{position:fixed;left:0;top:0;z-index:46;border:0;background:transparent;border-radius:50%;cursor:pointer}
+.agents__hit{position:fixed;left:0;top:0;z-index:46;border:0;background:transparent;border-radius:50%;cursor:grab}
+.agents__hit.grabbing{cursor:grabbing}
 .agents__hit:focus-visible{outline:2px solid var(--mint);outline-offset:4px}
 .agents.off .agents__hit{display:none}
 
