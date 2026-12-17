@@ -397,6 +397,7 @@ function release() {
   S.dragging = false; S.saidWhoa = false;
   // stay where dropped for a while instead of chasing the cursor again
   S.vel.x = S.vel.y = 0;
+  S.parkHold = false;
   S.park = { x: clamp(S.pos.x, 60, W - 60), y: clamp(S.pos.y, 110, H - 80), until: performance.now() + 12000 };
   if (!S.reacting && S.anger < 0.3) { say('Thanks for the ride. I will wait right here.'); setTimeout(() => { if (!S.busy && !S.reacting) hush(); }, 2000); }
 }
@@ -407,6 +408,30 @@ addEventListener('pointerup', release);
 addEventListener('blur', release);
 document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
 hit.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); menu(); } });
+
+/* ---------------- Right-click: "stay" here, right-click again: come running ---------------- */
+hit.addEventListener('contextmenu', e => {
+  e.preventDefault(); e.stopPropagation();
+  if (!S.on) return;
+  if (S.parkHold) return summon(e.clientX, e.clientY);
+  if (S.mode === 'tour') endTourQuietly();
+  S.parkHold = true; S.vel.x = S.vel.y = 0;
+  S.park = { x: clamp(S.pos.x, 60, W - 60), y: clamp(S.pos.y, 110, H - 80), until: Infinity };
+  logEntry('NAVI', 'agent.stay(here)', 'agent.follow', 'allow');
+  if (!S.reacting) { say('Staying right here. Right-click anywhere and I will come running.'); setTimeout(() => { if (!S.busy && !S.reacting) hush(); }, 2600); }
+});
+addEventListener('contextmenu', e => {
+  if (!S.on || !S.parkHold || S.dragging) return;   // normal browser menu unless NAVI is waiting for you
+  e.preventDefault(); summon(e.clientX, e.clientY);
+});
+function summon(x, y) {
+  const now = performance.now();
+  S.parkHold = false; S.park = null;
+  S.dashTo = { x: clamp(x + (x > W * 0.55 ? -90 : 90), 60, W - 60), y: clamp(y + 30, 110, H - 80) };
+  S.dash = now + 1100;
+  logEntry('NAVI', 'agent.summon(cursor)', 'agent.follow', 'allow');
+  if (!S.reacting) { say('On my way!'); setTimeout(() => { if (!S.busy && !S.reacting) hush(); }, 1600); }
+}
 
 function poke() {
   const now = performance.now();
@@ -530,6 +555,7 @@ function tick(now) {
 
   // where NAVI wants to be
   if (!S.on) S.target = { x: W + 200, y: S.pos.y };
+  else if (S.dash > now) S.target = S.dashTo;
   else if (S.park && S.park.until > now && S.mode !== 'tour') S.target = { x: S.park.x, y: S.park.y };
   else if (S.mode === 'follow') {
     const idle = now - S.mouse.t > 2200;
@@ -549,7 +575,8 @@ function tick(now) {
 
   // spring motion (unless you are holding NAVI)
   if (!S.dragging) {
-    const k = S.mode === 'tour' ? 0.03 : 0.018, damp = 0.84;
+    const dashing = S.dash > now;
+    const k = dashing ? 0.075 : S.mode === 'tour' ? 0.03 : 0.018, damp = dashing ? 0.74 : 0.84;
     S.vel.x = (S.vel.x + (S.target.x - S.pos.x) * k) * damp;
     S.vel.y = (S.vel.y + (S.target.y - S.pos.y) * k) * damp;
     if (reduceMotion) { S.pos.x = S.target.x; S.pos.y = S.target.y; S.vel.x = S.vel.y = 0; }
@@ -561,7 +588,7 @@ function tick(now) {
 
   // body: bank into motion, turn slightly toward the cursor
   const dx = S.mouse.x - S.pos.x, dy = S.mouse.y - (S.pos.y - 40 * naviScale);
-  navi.body.rotation.z = lerp(navi.body.rotation.z, clamp(-S.vel.x * 0.025, -0.4, 0.4) + (tantrumOn ? Math.sin(t * 38) * 0.16 : 0) + (S.dragging ? Math.sin(t * 9) * 0.12 : 0), tantrumOn ? 0.5 : 0.12);
+  navi.body.rotation.z = lerp(navi.body.rotation.z, clamp(-S.vel.x * (S.dash > now ? 0.012 : 0.025), S.dash > now ? -0.9 : -0.4, S.dash > now ? 0.9 : 0.4) + (tantrumOn ? Math.sin(t * 38) * 0.16 : 0) + (S.dragging ? Math.sin(t * 9) * 0.12 : 0), tantrumOn ? 0.5 : 0.12);
   navi.body.rotation.x = lerp(navi.body.rotation.x, clamp(Math.abs(S.vel.x) * 0.01, 0, 0.25), 0.1);
   navi.body.rotation.y = lerp(navi.body.rotation.y, sulkOn ? Math.PI * 0.9 : clamp(dx / 900, -0.45, 0.45), sulkOn ? 0.06 : 0.08);
 
@@ -606,6 +633,17 @@ function tick(now) {
     const sp = tantrumOn || S.dragging ? 0.35 : 0.12;
     a.rz = lerp(a.rz, rz, sp); a.ez = lerp(a.ez, ez, sp + 0.03); a.rx = lerp(a.rx, rx, 0.12);
     a.shoulder.rotation.set(a.rx, 0, a.rz); a.elbow.rotation.z = a.ez;
+  }
+
+  // super-speed trail while dashing to you
+  if (S.dash > now && Math.hypot(S.vel.x, S.vel.y) > 6 && !reduceMotion) {
+    for (let i = 0; i < 2; i++) {
+      const pf = steam.find(q => q.life <= 0);
+      if (!pf) break;
+      pf.sp.position.copy(navi.root.position); pf.sp.position.y += (8 + Math.random() * 30) * naviScale;
+      pf.sp.position.x += (Math.random() - 0.5) * 14 * naviScale;
+      pf.life = 0.7; pf.vx = -S.vel.x * 2; pf.vy = S.vel.y * 2;
+    }
   }
 
   // steam from the ears
