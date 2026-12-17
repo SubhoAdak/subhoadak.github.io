@@ -529,13 +529,17 @@ async function greet() {
   await sleep(1100);
   S.wave = performance.now() + 1800;
   await govern({ intent: 'agent.greet', policy: 'ui.explain' });
-  const v = await say("Hi, I'm NAVI, a guide agent. Every move I make is routed, checked against policy and logged. SENTRY, my guardrail drone, does the checking.", {
-    actions: [['Start the tour', 'tour', 'ab__btn--ok'], ["I'll explore", 'explore']],
-  });
+  // the greeting steps aside on its own if nobody answers
+  const v = await Promise.race([
+    say("Hi, I'm NAVI, a guide agent. Every move I make is routed, checked against policy and logged. SENTRY, my guardrail drone, does the checking.", {
+      actions: [['Start the tour', 'tour', 'ab__btn--ok'], ["I'll explore", 'explore']],
+    }),
+    sleep(14000).then(() => 'timeout'),
+  ]);
   S.busy = false;
   if (v === 'tour') return tour();
   S.mode = coarse ? 'dock' : 'follow';
-  await say(coarse ? 'OK. Tap me any time.' : 'OK. I will follow along and stay out of your way. Click me any time.');
+  await say(v === 'timeout' ? (coarse ? 'I will wait here. Tap me any time.' : 'I will stay out of your way. Click me any time.') : (coarse ? 'OK. Tap me any time.' : 'OK. I will follow along and stay out of your way. Click me any time.'));
   setTimeout(() => { if (!S.busy) hush(); }, 3200);
   // one gentle nudge later, if the tour was never taken
   setTimeout(async () => {

@@ -112,3 +112,114 @@ if (caHost) {
   new ResizeObserver(size).observe(caHost);
   size(); draw(); requestAnimationFrame(loop);
 }
+
+/* ---------- GenieEye: World Window (simulated feed, clearly labelled) ---------- */
+const eye = document.querySelector('[data-eye]');
+if (eye) (async () => {
+  const cv = eye.querySelector('.eye__map'), ctx = cv.getContext('2d');
+  const list = eye.querySelector('.eye__list');
+  const cnt = k => eye.querySelector(`[data-c="${k}"]`);
+  const gate = k => eye.querySelector(`[data-g="${k}"]`);
+  const land = await fetch('assets/genie-land.json').then(r => r.json()).catch(() => []);
+  const KINDS = {
+    quake: { c: '#ffb86b', label: 'Earthquake' }, fire: { c: '#ff6b5a', label: 'Wildfire' },
+    storm: { c: '#8b7cff', label: 'Storm' }, volcano: { c: '#ff9a3c', label: 'Volcano' },
+    flood: { c: '#5ec8ff', label: 'Flood' }, alert: { c: '#7cf5d2', label: 'Official alert' },
+  };
+  // Illustrative places only; the card is labelled "Simulated feed".
+  const PLACES = [
+    ['quake', 'M5.4 · off coast of Chile', -33, -72], ['fire', 'Wildfire · New South Wales', -33, 150],
+    ['storm', 'Cyclone · Bay of Bengal', 15, 88], ['volcano', 'Volcanic activity · Iceland', 64, -19],
+    ['flood', 'River flood · Assam', 26, 92], ['alert', 'Heat warning · Rajasthan', 26, 73],
+    ['quake', 'M4.8 · Hokkaido', 43, 143], ['fire', 'Wildfire · California', 37, -120],
+    ['storm', 'Tropical storm · Gulf of Mexico', 25, -90], ['alert', 'Wind warning · Netherlands', 52, 5],
+    ['flood', 'Flash flood · Valencia', 39, -0.4], ['quake', 'M5.1 · Sumatra', -1, 100],
+  ];
+  const TAGS = ['new here', 'repeat', 'worse than recent'];
+  let W = 0, H = 0, mapW = 0, base = null, visible = false;
+  const pings = [];
+  let obs = 0, pri = 0, exp = 0, quota = 0, k = 0, lastEv = 0, explaining = false;
+
+  const proj = (lat, lon) => [(lon + 180) / 360 * mapW, (78 - lat) / 136 * H];
+  function size() {
+    const r = eye.getBoundingClientRect(), dpr = Math.min(devicePixelRatio, 2);
+    W = r.width; H = r.height; mapW = W * (W < 520 ? 1 : 0.62);
+    cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    base = document.createElement('canvas'); base.width = W * dpr; base.height = H * dpr;
+    const b = base.getContext('2d'); b.setTransform(dpr, 0, 0, dpr, 0, 0);
+    b.fillStyle = '#06080c'; b.fillRect(0, 0, W, H);
+    b.strokeStyle = 'rgba(124,245,210,.05)';
+    for (let lo = -180; lo <= 180; lo += 30) { const [x] = proj(0, lo); b.beginPath(); b.moveTo(x, 0); b.lineTo(x, H); b.stroke(); }
+    for (let la = -60; la <= 75; la += 15) { const [, y] = proj(la, 0); b.beginPath(); b.moveTo(0, y); b.lineTo(mapW, y); b.stroke(); }
+    b.fillStyle = 'rgba(124,245,210,.55)';
+    for (let i = 0; i < land.length; i += 2) {
+      const [x, y] = proj(land[i], land[i + 1]);
+      if (y > 0 && y < H) b.fillRect(x, y, 1.4, 1.4);
+    }
+  }
+  function addEvent(now) {
+    const [kind, title, lat, lon] = PLACES[k++ % PLACES.length];
+    const p = Math.round((0.35 + Math.random() * 0.63) * 100) / 100;
+    const tag = TAGS[(Math.random() * (p > 0.8 ? 3 : 2)) | 0];
+    pings.push({ lat, lon, c: KINDS[kind].c, t0: now, big: p > 0.8 });
+    pri++;
+    const li = document.createElement('li');
+    li.style.setProperty('--c', KINDS[kind].c);
+    li.dataset.p = p;
+    li.innerHTML = `<i></i><div><b>${title}</b><span class="mono">${KINDS[kind].label} · ${tag}</span></div><em class="mono">${p.toFixed(2)}</em>`;
+    // insert by priority, keep five
+    const items = [...list.children]; const at = items.find(x => +x.dataset.p < p);
+    list.insertBefore(li, at || null);
+    while (list.children.length > 5) list.lastElementChild.remove();
+    requestAnimationFrame(() => li.classList.add('in'));
+    if (p > 0.8 && !explaining) explain(li);
+  }
+  async function explain(li) {
+    explaining = true;
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    Object.values({ a: gate('policy'), b: gate('quota'), c: gate('breaker') }).forEach(g => g.className = '');
+    li.classList.add('sel');
+    gate('policy').className = 'run'; await wait(500); gate('policy').className = 'ok';
+    if (quota >= 5) {
+      gate('quota').textContent = 'quota 5/5 · refused'; gate('quota').className = 'no';
+      li.querySelector('span').textContent += ' · explain refused';
+      await wait(1600); quota = 0; gate('quota').textContent = 'quota 0/5 · new day';
+    } else {
+      quota++; gate('quota').textContent = `quota ${quota}/5`; gate('quota').className = 'run'; await wait(450); gate('quota').className = 'ok';
+      gate('breaker').className = 'run'; await wait(400); gate('breaker').className = 'ok';
+      exp++; li.querySelector('span').textContent += ' · explained';
+    }
+    await wait(900); li.classList.remove('sel'); explaining = false;
+  }
+  function draw(now) {
+    requestAnimationFrame(draw);
+    if (!visible || document.hidden || !base) return;
+    if (now - lastEv > 1500) { lastEv = now; addEvent(now); }
+    obs += 37 + ((Math.random() * 60) | 0);
+    cnt('obs').textContent = obs.toLocaleString(); cnt('pri').textContent = pri; cnt('exp').textContent = exp;
+    ctx.drawImage(base, 0, 0, W, H);
+    // sweep
+    const sx = ((now / 30) % (mapW + 80)) - 40;
+    const g = ctx.createLinearGradient(sx - 60, 0, sx, 0);
+    g.addColorStop(0, 'rgba(124,245,210,0)'); g.addColorStop(1, 'rgba(124,245,210,.12)');
+    ctx.fillStyle = g; ctx.fillRect(sx - 60, 0, 60, H);
+    // pings
+    for (let i = pings.length - 1; i >= 0; i--) {
+      const pg = pings[i], age = (now - pg.t0) / 1000;
+      if (age > 9) { pings.splice(i, 1); continue; }
+      const [x, y] = proj(pg.lat, pg.lon);
+      ctx.fillStyle = pg.c; ctx.globalAlpha = Math.max(0.35, 1 - age / 9);
+      ctx.beginPath(); ctx.arc(x, y, pg.big ? 3.6 : 2.6, 0, Math.PI * 2); ctx.fill();
+      for (let r = 0; r < 2; r++) {
+        const ph = (age * 0.8 + r * 0.5) % 1;
+        ctx.globalAlpha = (1 - ph) * 0.8; ctx.strokeStyle = pg.c; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(x, y, 4 + ph * (pg.big ? 26 : 16), 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; }, { threshold: 0.1 }).observe(eye);
+  new ResizeObserver(size).observe(eye);
+  size(); requestAnimationFrame(draw);
+})();

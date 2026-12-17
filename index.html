@@ -387,11 +387,11 @@
 <section class="lab" id="lab" data-morph="2">
   <div class="section-label mono"><span>05</span> Lab</div>
   <h2 class="h2">Things I <span class="serif">build</span> after hours</h2>
-  <p class="muted lab__intro">These are my own products, interactive guides and research code. Each product links to its live website, and to its GitHub repo where the code is public.</p>
+  <p class="muted lab__intro">These are my own products, explorations and research code. Each product links to its live website, and to its GitHub repo where the code is public.</p>
 
   <nav class="lab__tabs mono" aria-label="Lab sections">
     <a href="#lab-products" class="on">Products <b>06</b></a>
-    <a href="#lab-learn">Learning <b>03</b></a>
+    <a href="#lab-learn">Explorations <b>03</b></a>
     <a href="#lab-research">Research &amp; open source <b>12</b></a>
     <i class="lab__ink" aria-hidden="true"></i>
   </nav>
@@ -511,7 +511,7 @@
 
   <!-- Learning -->
   <div class="lab__group" id="lab-learn">
-    <header class="lab__ghead"><span class="mono">02 / Learning</span><p>Interactive guides to how AI works.</p></header>
+    <header class="lab__ghead"><span class="mono">02 / Explorations</span><p>Interactive guides and live experiments.</p></header>
     <div class="learn">
       <article class="prod" data-reveal>
         <a class="prod__shot" href="https://transformersarch.github.io/" target="_blank" rel="noopener" aria-label="Open Transformers, Visually">
@@ -531,24 +531,33 @@
       </article>
 
       <article class="prod" data-reveal>
-        <a class="prod__shot" href="https://subhagatoadak.github.io/LearnerPro/" target="_blank" rel="noopener" aria-label="Open LearnerPro">
-          <div class="browser"><i></i><i></i><i></i><span>subhagatoadak.github.io/LearnerPro</span></div>
-          <div class="shot shot--video" data-tour><video muted loop playsinline preload="none" poster="assets/snaps/learnerpro.jpg" aria-label="LearnerPro, guided tour"><source src="assets/tours/learnerpro.mp4" type="video/mp4"></video><span class="shot__rec mono"><i></i>Live tour</span><span class="shot__bar"><i></i></span></div>
-        </a>
+        <div class="prod__shot prod__shot--eye">
+          <div class="browser"><i></i><i></i><i></i><span>genieeye · world window</span></div>
+          <div class="eye" data-eye>
+            <canvas class="eye__map"></canvas>
+            <div class="eye__hud mono"><span><i></i>World Window</span><span>103 cameras · 62 countries</span></div>
+            <div class="eye__sim mono">Simulated feed</div>
+            <div class="eye__feed"><div class="eye__feed-head mono">Events · by priority</div><ol class="eye__list"></ol></div>
+            <div class="eye__funnel mono">
+              <div><b data-c="obs">0</b><span>observed</span></div>
+              <div><b data-c="pri">0</b><span>prioritised</span></div>
+              <div><b data-c="exp">0</b><span>explained</span></div>
+              <div class="eye__gate"><span data-g="policy">policy gate</span><span data-g="quota">quota 0/5</span><span data-g="breaker">circuit closed</span></div>
+            </div>
+          </div>
+        </div>
         <div class="prod__body">
-          <div class="prod__meta mono"><span class="badge">Transformer Atlas</span><span>JavaScript</span><span class="live"><i></i>Live</span></div>
-          <h3>LearnerPro</h3>
-          <p class="prod__tag serif">Watch a transformer think, one step at a time.</p>
-          <p>Build a sequence of words and follow it through a working transformer, live in your browser. Nothing leaves your machine.</p>
+          <div class="prod__meta mono"><span class="badge">Visual intelligence</span><span>Python · FastAPI · Docker</span><span class="wip"><i></i>In build</span></div>
+          <h3>GenieEye</h3>
+          <p class="prod__tag serif">Observe cheaply, predict selectively, reason only when warranted.</p>
+          <p>Event-driven intelligence about the world. Its World Window is a live 3D globe with NASA satellite imagery, natural events from USGS, NASA EONET and GDACS, official alerts, and a wall of public cameras and news streams from 62 countries.</p>
           <ul class="feat">
-            <li><b>Every step</b>Token embeddings, positional encoding, two-head attention, residuals, layer norm and the feed-forward network.</li>
-            <li><b>Block stack</b>Play tokens through one to four stacked blocks, scrub the timeline and watch focus shift.</li>
-            <li><b>Visual tools</b>Heatmaps, animated attention arcs and cosine-similarity maps.</li>
-            <li><b>Advanced</b>KV caching, distillation, INT2–INT8 quantization and LoRA, each explained.</li>
+            <li><b>Event intelligence</b>Merges reports of the same event across feeds and ranks them by severity, novelty and confirmation, labelling each one as new, a repeat or worse than recent.</li>
+            <li><b>Governed AI</b>Gemini explanations are off by default. When on, each passes a policy gate that fails closed, with quotas, a circuit breaker, a review queue and full provenance.</li>
+            <li><b>Earth analysis</b>Measures vegetation, burn scars, water and snow in a 5 km square from Sentinel-2, compared with the same season in earlier years.</li>
           </ul>
           <div class="prod__links">
-            <a class="pill pill--solid" href="https://subhagatoadak.github.io/LearnerPro/" target="_blank" rel="noopener">Website ↗</a>
-            <a class="pill" href="https://github.com/Subhagatoadak/LearnerPro" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#gh"/></svg>GitHub</a>
+            <span class="pill pill--muted">Source private</span>
           </div>
         </div>
       </article>
