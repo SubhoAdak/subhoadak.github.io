@@ -1,5 +1,6 @@
 /* ==========================================================
-   Governed guide agents — NAVI (humanoid guide) + SENTRY (guardrail drone)
+   Governed guide agents — NAVI (humanoid guide), SENTRY (guardrail drone),
+   VECTOR (route solver) and the UFO (transport)
    Every action runs through: intent → route → policy → approval → act → log.
    Scripted lines only: no model calls, no tracking, no storage.
    ========================================================== */
@@ -17,7 +18,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const POLICY = {
   'nav.in_site':        { decision: 'allow',    text: 'Move around this site' },
   'ui.explain':         { decision: 'allow',    text: 'Explain what is on screen' },
-  'agent.follow':       { decision: 'allow',    text: 'Follow your cursor at a distance' },
+  'nav.call':           { decision: 'allow',    text: 'Come to a spot you choose (VECTOR plans, the UFO carries)' },
   'link.open_external': { decision: 'approval', text: 'Open another website (needs your approval)' },
   'act.on_behalf':      { decision: 'deny',     text: 'Send email or messages for you' },
   'data.collect':       { decision: 'deny',     text: 'Track, record or store anything about you' },
@@ -32,6 +33,7 @@ const COLORS = { allow: 0x7cf5d2, approval: 0xffb86b, deny: 0xff5d6c };
 const ui = document.createElement('div');
 ui.className = 'agents';
 ui.innerHTML = `
+  <canvas class="agents__calc" aria-hidden="true"></canvas>
   <canvas class="agents__gl" aria-hidden="true"></canvas>
   <button class="agents__hit" type="button" aria-label="Open the NAVI agent menu"></button>
   <div class="agents__bubble" role="status" aria-live="polite">
@@ -50,7 +52,7 @@ ui.innerHTML = `
   <aside class="agents__drawer" aria-label="Agent audit log" hidden>
     <header><div><span class="mono">Enterprise AI Subsystem</span><h4>Agent governance</h4></div>
       <button class="ad__close" type="button" aria-label="Close">✕</button></header>
-    <p class="ad__note">NAVI and SENTRY run entirely in your browser. They make no AI model calls: every line comes from an approved script. Nothing is tracked or stored.</p>
+    <p class="ad__note">NAVI, SENTRY, VECTOR and the UFO run entirely in your browser. NAVI stays put and only moves when you call it. They make no AI model calls: every line comes from an approved script. Nothing is tracked or stored.</p>
     <div class="ad__tabs mono"><button class="on" data-tab="log">Audit log</button><button data-tab="policy">Policy</button></div>
     <ol class="ad__log"></ol>
     <ul class="ad__policy" hidden></ul>
@@ -61,6 +63,7 @@ ui.innerHTML = `
   </aside>`;
 document.body.appendChild(ui);
 
+const calcCv = $('.agents__calc', ui), cx2 = calcCv.getContext('2d');
 const canvas = $('.agents__gl', ui), hit = $('.agents__hit', ui), bubble = $('.agents__bubble', ui);
 const bText = $('.ab__text', bubble), bActions = $('.ab__actions', bubble), bStep = $('.ab__step', bubble);
 const bPipe = $('.ab__pipe', bubble), bDetail = $('.ab__detail', bubble);
@@ -92,6 +95,8 @@ function resize() {
   camera.aspect = W / H;
   camera.position.set(0, 0, (H / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
   camera.updateProjectionMatrix();
+  const dpr = Math.min(devicePixelRatio, 2);
+  calcCv.width = W * dpr; calcCv.height = H * dpr; cx2.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 resize(); addEventListener('resize', resize);
 const toWorld = (x, y) => new THREE.Vector3(x - W / 2, H / 2 - y, 0);
@@ -192,8 +197,49 @@ function buildSentry() {
   return { root, band, eye, eyeMat, shield, shieldMat, beam, beamMat, beamGeo };
 }
 
-const navi = buildNavi(), sentry = buildSentry();
-scene.add(navi.root, sentry.root);
+/* ---------------- VECTOR: route-solver drone (amber) ---------------- */
+function buildVector() {
+  const root = new THREE.Group();
+  const amber = new THREE.MeshBasicMaterial({ color: 0xffb86b });
+  const cage = new THREE.Mesh(new THREE.IcosahedronGeometry(9, 0), new THREE.MeshBasicMaterial({ color: 0xffb86b, wireframe: true }));
+  root.add(cage);
+  root.add(mesh(new THREE.SphereGeometry(3.6, 16, 12), amber));
+  const ring = mesh(new THREE.TorusGeometry(12.5, 0.7, 8, 48), M.dark); ring.rotation.x = Math.PI / 2; root.add(ring);
+  root.visible = false;
+  return { root, cage, ring };
+}
+
+/* ---------------- UFO: transport saucer NAVI rides on ---------------- */
+function buildUfo() {
+  const root = new THREE.Group();
+  const disc = mesh(new THREE.SphereGeometry(48, 64, 24), M.shell); disc.scale.set(1, 0.2, 1); root.add(disc);
+  const skirt = mesh(new THREE.SphereGeometry(30, 48, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), M.dark, 0, -3, 0); skirt.scale.set(1, 0.42, 1); root.add(skirt);
+  const rimBand = mesh(new THREE.TorusGeometry(47, 1.6, 10, 80), M.dark); rimBand.rotation.x = Math.PI / 2; root.add(rimBand);
+  const dome = mesh(new THREE.SphereGeometry(17, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.MeshPhysicalMaterial({ color: 0x7cf5d2, metalness: 0.1, roughness: 0.05, transmission: 0.6, transparent: true, opacity: 0.55, clearcoat: 1 }), 0, 7, 0);
+  dome.scale.set(1, 0.5, 1); root.add(dome);
+  const lights = [];
+  for (let i = 0; i < 14; i++) {
+    const a = i / 14 * Math.PI * 2;
+    const m = new THREE.MeshBasicMaterial({ color: 0x7cf5d2 });
+    const l = mesh(new THREE.SphereGeometry(2.1, 10, 8), m, Math.cos(a) * 41, 1.5, Math.sin(a) * 41); root.add(l); lights.push(m);
+  }
+  const under = mesh(new THREE.TorusGeometry(14, 1.8, 10, 40), new THREE.MeshBasicMaterial({ color: 0xb6fff0 }), 0, -12, 0); under.rotation.x = Math.PI / 2; root.add(under);
+  const beamMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uPow: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
+    fragmentShader: `varying vec2 vUv; uniform float uTime, uPow;
+      void main(){ float bands = .6 + .4 * sin(vUv.y * 40. + uTime * 12.);
+        float a = pow(vUv.y, 1.3) * bands * uPow;
+        gl_FragColor = vec4(vec3(.55,1.,.9), a * .5); }`,
+  });
+  const beam = mesh(new THREE.CylinderGeometry(14, 40, 120, 40, 1, true), beamMat, 0, -72, 0); root.add(beam);
+  root.visible = false;
+  return { root, lights, beamMat, dome };
+}
+
+const navi = buildNavi(), sentry = buildSentry(), vector = buildVector(), ufo = buildUfo();
+scene.add(navi.root, sentry.root, vector.root, ufo.root);
 const steamTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
   const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.95)'); r.addColorStop(.5, 'rgba(255,220,220,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
@@ -203,19 +249,23 @@ let steamNext = 0;
 const naviScale = coarse || W < 700 ? 0.9 : 1.4;
 navi.root.scale.setScalar(naviScale);
 sentry.root.scale.setScalar(naviScale);
+vector.root.scale.setScalar(naviScale);
+ufo.root.scale.setScalar(naviScale * 1.35);
 
 /* ---------------- State ---------------- */
 const S = {
   on: true,
   pos: { x: W + 160, y: H - 150 }, vel: { x: 0, y: 0 }, target: { x: W - 110, y: H - 150 },
   mouse: { x: W / 2, y: H / 2, t: performance.now(), vx: 0 },
-  mode: coarse ? 'dock' : 'follow',   // follow | dock | tour | talk
+  mode: 'home',                        // home (stay put, watch the cursor) | tour | talk
+  home: null, aim: false, calc: null, ride: null, vec: null,
   wave: 0, point: null, blink: 0, thinking: false,
   sentry: { x: W, y: H, check: null },
   busy: false, log: [], hinted: new Set(), lastHint: 0, toured: false, greeted: false,
   anger: 0, level: 0, reacting: false, tantrum: 0, sulk: 0, flinch: 0,
   press: null, dragging: false, dragDist: 0, pokes: [], saidWhoa: false,
 };
+const homeSpot = () => S.home ? { x: clamp(S.home.x, 60, W - 60), y: clamp(S.home.y, 120, H - 80) } : dock();
 const dock = () => (W < 700 ? { x: W - 58, y: H - (bubble.classList.contains('show') ? (bubble.offsetHeight || 170) + 150 : 120) } : { x: W - 110, y: H - 150 });
 
 addEventListener('pointermove', e => {
@@ -344,33 +394,28 @@ async function tour() {
     const v = await say(line, { step: `Step ${i + 1} of ${TOUR.length}`, actions: last ? [['Finish', 'end', 'ab__btn--ok']] : [['Next →', 'next', 'ab__btn--ok'], ['End tour', 'end']] });
     if (v !== 'next') break;
   }
-  S.mode = coarse ? 'dock' : 'follow'; S.point = null; S.busy = false;
-  await say('Tour finished. I will stay nearby. Click me any time.', {});
+  S.mode = 'home'; S.point = null; S.busy = false;
+  await say('Tour finished. I will go back to my spot. Double-click anywhere to call me.', {});
   setTimeout(() => { if (!S.busy) hush(); }, 3800);
 }
 
 /* ---------------- Menu (click NAVI) ---------------- */
 async function menu() {
   if (S.busy) return;
-  S.busy = true; const prev = S.mode; S.mode = 'talk';
+  S.busy = true;
   const v = await say('How can I help? Every option runs through my governance pipeline.', {
-    actions: [['Take the tour', 'tour', 'ab__btn--ok'], [prev === 'follow' ? 'Stay docked' : 'Follow me', 'follow'], ['Audit log', 'log'], ['Close', 'close']],
+    actions: [['Take the tour', 'tour', 'ab__btn--ok'], ['Call me somewhere', 'aim'], ['Audit log', 'log'], ['Close', 'close']],
   });
   S.busy = false;
   if (v === 'tour') return tour();
-  if (v === 'follow') {
-    const want = prev === 'follow' ? 'dock' : 'follow';
-    await govern({ intent: `agent.mode(${want})`, policy: 'agent.follow' });
-    S.mode = want; setTimeout(hush, 1400); return;
-  }
-  S.mode = prev;
+  if (v === 'aim') return startAim();
   if (v === 'log') openDrawer(true);
   hush();
 }
 /* ---------------- Drag & poke: NAVI has feelings (cosmetic, still governed) ---------------- */
 hit.style.touchAction = 'none';
 hit.addEventListener('pointerdown', e => {
-  if (!S.on) return;
+  if (!S.on || S.ride) return;
   S.press = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: 0 };
   hit.setPointerCapture(e.pointerId);
 });
@@ -395,10 +440,9 @@ function release() {
   if (!pr) return;
   if (!S.dragging) { poke(); return; }
   S.dragging = false; S.saidWhoa = false;
-  // stay where dropped for a while instead of chasing the cursor again
+  // wherever you drop NAVI becomes its new spot
   S.vel.x = S.vel.y = 0;
-  S.parkHold = false;
-  S.park = { x: clamp(S.pos.x, 60, W - 60), y: clamp(S.pos.y, 110, H - 80), until: performance.now() + 12000 };
+  S.home = { x: clamp(S.pos.x, 60, W - 60), y: clamp(S.pos.y, 120, H - 80) };
   if (!S.reacting && S.anger < 0.3) { say('Thanks for the ride. I will wait right here.'); setTimeout(() => { if (!S.busy && !S.reacting) hush(); }, 2000); }
 }
 hit.addEventListener('pointerup', release);
@@ -409,38 +453,152 @@ addEventListener('blur', release);
 document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
 hit.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); menu(); } });
 
-/* ---------------- Right-click: "stay" here, right-click again: come running ---------------- */
-hit.addEventListener('contextmenu', e => {
+/* ---------------- Calling NAVI: click it, then click a spot — or double-click anywhere ---------------- */
+let aimTimer = 0;
+function startAim() {
+  if (!S.on || S.ride || S.busy) return;
+  S.aim = true; document.documentElement.classList.add('agents-aim');
+  clearTimeout(aimTimer); aimTimer = setTimeout(() => { if (S.aim) { cancelAim(); hush(); } }, 15000);
+  say('Click anywhere and I will come to you. VECTOR plans the route, the UFO gives me a ride.', {
+    actions: [['Take the tour', 'tour', 'ab__btn--ok'], ['Audit log', 'log'], ['Cancel', 'cancel']],
+  }).then(v => {
+    if (v == null) return;
+    cancelAim();
+    if (v === 'tour') return tour();
+    if (v === 'log') openDrawer(true);
+    hush();
+  });
+}
+function cancelAim() { S.aim = false; clearTimeout(aimTimer); document.documentElement.classList.remove('agents-aim'); }
+const onAgentUi = e => e.target.closest && e.target.closest('.agents__hit, .agents__bubble, .agents__pill, .agents__drawer');
+addEventListener('click', e => {
+  if (!S.aim || onAgentUi(e)) return;
   e.preventDefault(); e.stopPropagation();
-  if (!S.on) return;
-  if (S.parkHold) return summon(e.clientX, e.clientY);
+  callTo(e.clientX, e.clientY);
+}, true);
+addEventListener('dblclick', e => {
+  if (!S.on || onAgentUi(e) || e.target.closest('input, textarea, [contenteditable]')) return;
+  getSelection()?.removeAllRanges();
+  callTo(e.clientX, e.clientY);
+});
+addEventListener('keydown', e => { if (e.key === 'Escape' && S.aim) { cancelAim(); hush(); } });
+
+const easeIO = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const bez = (A, C, B, q) => ({ x: (1 - q) * (1 - q) * A.x + 2 * (1 - q) * q * C.x + q * q * B.x, y: (1 - q) * (1 - q) * A.y + 2 * (1 - q) * q * C.y + q * q * B.y });
+
+async function callTo(x, y) {
+  cancelAim();
+  if (!S.on || S.ride || S.calc) return;
   if (S.mode === 'tour') endTourQuietly();
-  S.parkHold = true; S.vel.x = S.vel.y = 0;
-  S.park = { x: clamp(S.pos.x, 60, W - 60), y: clamp(S.pos.y, 110, H - 80), until: Infinity };
-  logEntry('NAVI', 'agent.stay(here)', 'agent.follow', 'allow');
-  if (!S.reacting) { say('Staying right here. Right-click anywhere and I will come running.'); setTimeout(() => { if (!S.busy && !S.reacting) hush(); }, 2600); }
-});
-addEventListener('contextmenu', e => {
-  if (!S.on || !S.parkHold || S.dragging) return;   // normal browser menu unless NAVI is waiting for you
-  e.preventDefault(); summon(e.clientX, e.clientY);
-});
-function summon(x, y) {
-  const now = performance.now();
-  S.parkHold = false; S.park = null;
-  S.dashTo = { x: clamp(x + (x > W * 0.55 ? -90 : 90), 60, W - 60), y: clamp(y + 30, 110, H - 80) };
-  S.dash = now + 1100;
-  logEntry('NAVI', 'agent.summon(cursor)', 'agent.follow', 'allow');
-  if (!S.reacting) { say('On my way!'); setTimeout(() => { if (!S.busy && !S.reacting) hush(); }, 1600); }
+  const B = { x: clamp(x, 70, W - 70), y: clamp(y + 22 * naviScale, 130, H - 70) };
+  const A = { x: S.pos.x, y: S.pos.y };
+  const d = Math.hypot(B.x - A.x, B.y - A.y);
+  if (d < 40) { say('I am already here.'); setTimeout(() => { if (!S.busy) hush(); }, 1400); return; }
+  S.busy = true; S.mode = 'talk';
+  const ok = await govern({ intent: `nav.call(${Math.round(x)}, ${Math.round(y)})`, policy: 'nav.call' });
+  if (!ok) { S.busy = false; S.mode = 'home'; return; }
+  // 1. VECTOR solves the route
+  const lift = clamp(d * 0.38, 60, 260);
+  const C = { x: (A.x + B.x) / 2, y: Math.max(40, Math.min(A.y, B.y) - lift) };
+  const speed = 900, flyMs = clamp(d / speed * 1000 * 1.25, 900, 1900);
+  say('VECTOR, plot me a route.'); setTimeout(() => { if (S.calc && !S.reacting) hush(); }, 1300);
+  S.calc = { A, B, C, d, t0: performance.now(), dur: 2600, fade: 0, flyMs };
+  logEntry('VECTOR', `route.solve(d=${Math.round(d)}px)`, 'nav.call', 'allow');
+  await sleep(2750);
+  // 2. the UFO comes to pick NAVI up and carries it along the solved arc
+  logEntry('UFO', 'transport.dispatch(NAVI)', 'nav.call', 'allow');
+  await new Promise(res => { S.ride = { A, B, C, t0: performance.now(), flyMs, res, from: { x: A.x + (A.x > W / 2 ? 260 : -260), y: -140 } }; });
+  S.calc = null;
+  S.home = { x: B.x, y: B.y }; S.mode = 'home'; S.busy = false;
+  say('Here I am. I will wait right here.');
+  setTimeout(() => { if (!S.busy && !S.reacting) hush(); }, 2200);
 }
 
+/* ---------------- Geometry overlay (VECTOR's working) ---------------- */
+const MONO = '11px "JetBrains Mono", ui-monospace, Menlo, monospace';
+function seg(p, a, b) { return clamp((p - a) / (b - a), 0, 1); }
+function label(text, x, y, color, align = 'left') {
+  cx2.font = MONO; cx2.textAlign = align; cx2.textBaseline = 'middle';
+  const w = cx2.measureText(text).width;
+  let px = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+  px = clamp(px, 10, W - w - 12); y = clamp(y, 16, H - 16); x = px; cx2.textAlign = 'left';
+  cx2.fillStyle = 'rgba(10,12,16,.78)'; cx2.fillRect(px - 6, y - 10, w + 12, 20);
+  cx2.strokeStyle = color; cx2.globalAlpha *= 0.5; cx2.strokeRect(px - 6 + .5, y - 10 + .5, w + 11, 19); cx2.globalAlpha /= 0.5;
+  cx2.fillStyle = color; cx2.fillText(text, x, y + 0.5);
+}
+function drawOverlay(now) {
+  cx2.clearRect(0, 0, W, H);
+  const AMB = '#ffb86b', MINT = '#7cf5d2';
+  if (S.aim) {      // live preview while choosing a spot
+    const m = S.mouse, d = Math.hypot(m.x - S.pos.x, m.y - S.pos.y);
+    cx2.save(); cx2.setLineDash([4, 6]); cx2.strokeStyle = 'rgba(124,245,210,.55)'; cx2.lineWidth = 1;
+    cx2.beginPath(); cx2.moveTo(S.pos.x, S.pos.y - 20 * naviScale); cx2.lineTo(m.x, m.y); cx2.stroke(); cx2.setLineDash([]);
+    const r = 14 + Math.sin(now / 160) * 2;
+    cx2.strokeStyle = MINT; cx2.lineWidth = 1.5; cx2.beginPath(); cx2.arc(m.x, m.y, r, 0, Math.PI * 2); cx2.stroke();
+    for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { cx2.beginPath(); cx2.moveTo(m.x + ax * (r - 5), m.y + ay * (r - 5)); cx2.lineTo(m.x + ax * (r + 7), m.y + ay * (r + 7)); cx2.stroke(); }
+    label(`d ≈ ${Math.round(d)} px · click to call NAVI`, m.x + 26, m.y - 22, MINT);
+    cx2.restore();
+  }
+  const c = S.calc; if (!c) return;
+  const p = (now - c.t0) / c.dur;
+  const { A, B, C } = c, K = { x: B.x, y: A.y };
+  const fadeOut = S.ride && S.ride.phase === 'leave' ? 1 - S.ride.pp : 1;
+  cx2.save(); cx2.globalAlpha = fadeOut; cx2.lineWidth = 1.2;
+  // grid ticks around the box
+  const g = seg(p, 0, 0.12);
+  cx2.strokeStyle = `rgba(255,184,107,${0.18 * g})`;
+  const x0 = Math.min(A.x, B.x), x1 = Math.max(A.x, B.x), y0 = Math.min(A.y, B.y, C.y), y1 = Math.max(A.y, B.y);
+  for (let gx = Math.ceil(x0 / 40) * 40; gx <= x1; gx += 40) { cx2.beginPath(); cx2.moveTo(gx, y1 + 10); cx2.lineTo(gx, y1 + 16); cx2.stroke(); }
+  for (let gy = Math.ceil(y0 / 40) * 40; gy <= y1; gy += 40) { cx2.beginPath(); cx2.moveTo(x0 - 16, gy); cx2.lineTo(x0 - 10, gy); cx2.stroke(); }
+  // A and B markers
+  const mk = (P, name, col, a) => { if (a <= 0) return; cx2.globalAlpha = fadeOut * a; cx2.strokeStyle = col; cx2.beginPath(); cx2.arc(P.x, P.y, 6, 0, Math.PI * 2); cx2.stroke();
+    cx2.beginPath(); cx2.moveTo(P.x - 12, P.y); cx2.lineTo(P.x + 12, P.y); cx2.moveTo(P.x, P.y - 12); cx2.lineTo(P.x, P.y + 12); cx2.stroke();
+    label(`${name} (${Math.round(P.x)}, ${Math.round(P.y)})`, P.x + (P.x > W - 200 ? -16 : 16), P.y + 22, col, P.x > W - 200 ? 'right' : 'left'); cx2.globalAlpha = fadeOut; };
+  mk(A, 'A', AMB, seg(p, 0, 0.1)); mk(B, 'B', MINT, seg(p, 0.05, 0.15));
+  // Δx leg
+  const lx = seg(p, 0.15, 0.32);
+  if (lx > 0) { cx2.strokeStyle = AMB; cx2.beginPath(); cx2.moveTo(A.x, A.y); cx2.lineTo(lerp(A.x, K.x, lx), A.y); cx2.stroke();
+    if (lx === 1) label(`Δx = ${Math.round(B.x - A.x)}`, (A.x + K.x) / 2, A.y + (B.y > A.y ? -16 : 16), AMB, 'center'); }
+  // Δy leg
+  const ly = seg(p, 0.32, 0.48);
+  if (ly > 0) { cx2.strokeStyle = AMB; cx2.beginPath(); cx2.moveTo(K.x, K.y); cx2.lineTo(K.x, lerp(K.y, B.y, ly)); cx2.stroke();
+    if (Math.abs(B.y - A.y) > 4) { const s = 9 * Math.sign(A.x - B.x || 1), t = 9 * Math.sign(B.y - A.y || 1);
+      cx2.beginPath(); cx2.moveTo(K.x + s, K.y); cx2.lineTo(K.x + s, K.y + t); cx2.lineTo(K.x, K.y + t); cx2.stroke(); }
+    if (ly === 1) label(`Δy = ${Math.round(B.y - A.y)}`, K.x + (B.x > A.x ? 14 : -14), (K.y + B.y) / 2, AMB, B.x > A.x ? 'left' : 'right'); }
+  // hypotenuse
+  const lh = seg(p, 0.48, 0.62);
+  if (lh > 0) { cx2.setLineDash([6, 5]); cx2.strokeStyle = 'rgba(255,184,107,.85)'; cx2.beginPath(); cx2.moveTo(A.x, A.y); cx2.lineTo(lerp(A.x, B.x, lh), lerp(A.y, B.y, lh)); cx2.stroke(); cx2.setLineDash([]);
+    if (lh === 1) label(`d = √(Δx² + Δy²) = ${Math.round(c.d)} px`, (A.x + B.x) / 2, (A.y + B.y) / 2 + 22, AMB, 'center'); }
+  // angle θ
+  const la = seg(p, 0.58, 0.72);
+  if (la > 0) { const th = Math.atan2(B.y - A.y, B.x - A.x), base = B.x >= A.x ? 0 : Math.PI;
+    cx2.strokeStyle = AMB; cx2.beginPath(); cx2.arc(A.x, A.y, 34, base, base + (th - base) * la, (th - base) < 0); cx2.stroke();
+    if (la === 1) label(`θ = atan2(Δy, Δx) = ${(-th * 180 / Math.PI).toFixed(1)}°`, A.x + (B.x >= A.x ? 44 : -44), A.y + (B.y < A.y ? 50 : -46), AMB, B.x >= A.x ? 'left' : 'right'); }
+  // control point + Bézier flight arc
+  const lc = seg(p, 0.68, 0.8);
+  if (lc > 0) { cx2.globalAlpha = fadeOut * lc * 0.6; cx2.setLineDash([2, 4]); cx2.strokeStyle = MINT;
+    cx2.beginPath(); cx2.moveTo(A.x, A.y); cx2.lineTo(C.x, C.y); cx2.lineTo(B.x, B.y); cx2.stroke(); cx2.setLineDash([]);
+    cx2.beginPath(); cx2.arc(C.x, C.y, 4, 0, Math.PI * 2); cx2.stroke(); cx2.globalAlpha = fadeOut;
+    if (lc === 1) label('C = midpoint + lift 0.38·d', C.x, C.y - 18, MINT, 'center'); }
+  const lb = seg(p, 0.76, 1);
+  if (lb > 0) { cx2.strokeStyle = MINT; cx2.lineWidth = 2.4; cx2.shadowColor = MINT; cx2.shadowBlur = 12;
+    cx2.beginPath(); cx2.moveTo(A.x, A.y); for (let i = 1; i <= 48 * lb; i++) { const q = bez(A, C, B, i / 48); cx2.lineTo(q.x, q.y); } cx2.stroke(); cx2.shadowBlur = 0; cx2.lineWidth = 1.2;
+    if (lb === 1) { const bx = clamp(Math.min(A.x, B.x), 16, W - 330), by = clamp(Math.max(A.y, B.y) + 52, 90, H - 60);
+      label('B(t) = (1−t)²·A + 2(1−t)t·C + t²·B', bx, by, MINT);
+      label(`v = 900 px/s · ETA ${(c.flyMs / 1000).toFixed(2)} s · route ✓`, bx, by + 26, MINT); } }
+  // VECTOR's tag
+  if (S.vec) label('VECTOR · route solver', S.vec.x + 18, S.vec.y - 18, AMB);
+  cx2.restore();
+}
 function poke() {
   const now = performance.now();
   S.flinch = now + 260;
   S.pokes = S.pokes.filter(t => now - t < 2600); S.pokes.push(now);
-  if (S.pokes.length === 1 && !S.busy && !S.reacting && S.anger < 0.3) return menu();
-  if (S.tantrum < now) S.anger = Math.min(1.25, S.anger + 0.24);
+  if (S.aim) { cancelAim(); hush(); }
+  else if (S.pokes.length === 1 && !S.busy && !S.reacting && S.anger < 0.3 && !S.ride) return startAim();
+  if (S.pokes.length > 1 && S.tantrum < now) S.anger = Math.min(1.25, S.anger + 0.24);
 }
-function endTourQuietly() { S.mode = coarse ? 'dock' : 'follow'; S.point = null; S.busy = false; }
+function endTourQuietly() { S.mode = 'home'; S.point = null; S.busy = false; }
 
 const LINES = {
   annoyed: ['Hey. That tickles.', 'Hmm. Personal space, please.', 'I felt that.'],
@@ -540,8 +698,8 @@ kill.addEventListener('click', () => {
   ui.classList.toggle('off', !S.on);
   kill.lastChild.textContent = S.on ? 'Stop all agents' : 'Restart agents';
   pillLabel.textContent = S.on ? 'Governed agents' : 'Agents stopped';
-  if (!S.on) { hush(); S.mode = 'dock'; S.busy = false; }
-  else { S.mode = coarse ? 'dock' : 'follow'; S.pos = { x: W + 160, y: H - 150 }; }
+  if (!S.on) { hush(); cancelAim(); S.mode = 'home'; S.busy = false; }
+  else { S.mode = 'home'; S.pos = { x: W + 160, y: H - 150 }; }
 });
 
 /* ---------------- Animation loop ---------------- */
@@ -555,15 +713,8 @@ function tick(now) {
 
   // where NAVI wants to be
   if (!S.on) S.target = { x: W + 200, y: S.pos.y };
-  else if (S.dash > now) S.target = S.dashTo;
-  else if (S.park && S.park.until > now && S.mode !== 'tour') S.target = { x: S.park.x, y: S.park.y };
-  else if (S.mode === 'follow') {
-    const idle = now - S.mouse.t > 2200;
-    const side = S.mouse.x > W * 0.55 ? -1 : 1;
-    S.target = idle
-      ? { x: S.mouse.x > W / 2 ? W - 90 : 90, y: clamp(S.mouse.y, 160, H - 120) }   // rest at the nearest edge, out of the way
-      : { x: clamp(S.mouse.x + side * 120, 70, W - 70), y: clamp(S.mouse.y + 40, 130, H - 90) };
-  } else if (S.mode === 'dock' || ((S.mode === 'tour' || S.mode === 'talk') && W < 700)) S.target = dock();
+  else if (S.mode === 'tour') { if (W < 700) S.target = dock(); }   // the tour sets its own targets
+  else S.target = homeSpot();                                     // otherwise NAVI stays put and only watches you
 
   // mood: anger fades when left alone; level changes trigger a reaction
   const tantrumOn = S.tantrum > now, sulkOn = S.sulk > now;
@@ -574,26 +725,75 @@ function tick(now) {
   const ang = tantrumOn ? 1 : clamp(S.anger / 0.9, 0, 1);
 
   // spring motion (unless you are holding NAVI)
-  if (!S.dragging) {
-    const dashing = S.dash > now;
-    const k = dashing ? 0.075 : S.mode === 'tour' ? 0.03 : 0.018, damp = dashing ? 0.74 : 0.84;
+  const R = S.ride;
+  let riding = false;
+  if (R) {
+    // UFO transport: approach → board → fly the solved arc → drop off → leave
+    const ns = naviScale, off = 66 * ns;
+    const D = { approach: 900, board: 520, fly: R.flyMs, land: 620, leave: 900 };
+    let e = now - R.t0, phase = 'approach';
+    for (const k of ['approach', 'board', 'fly', 'land', 'leave']) { phase = k; if (e < D[k]) break; e -= D[k]; }
+    const pp = clamp(e / D[phase], 0, 1); R.phase = phase; R.pp = pp;
+    const UA = { x: R.A.x, y: R.A.y + off }, UB = { x: R.B.x, y: R.B.y + off };
+    const exit = { x: R.B.x > W / 2 ? W + 260 : -260, y: R.B.y - 220 };
+    let u, n = { x: R.A.x, y: R.A.y }, beam = 0;
+    if (phase === 'approach') { const q = easeIO(pp); u = bez(R.from, { x: (R.from.x + UA.x) / 2, y: UA.y + 40 }, UA, q); beam = pp > 0.7 ? (pp - 0.7) / 0.3 : 0; }
+    else if (phase === 'board') { u = UA; n = { x: R.A.x, y: R.A.y - Math.sin(Math.PI * pp) * 30 * ns }; beam = 1 - pp; riding = pp > 0.5; }
+    else if (phase === 'fly') { const q = easeIO(pp); n = bez(R.A, R.C, R.B, q); u = { x: n.x, y: n.y + off }; riding = true; }
+    else if (phase === 'land') { u = UB; n = { x: R.B.x, y: R.B.y - Math.sin(Math.PI * pp) * 34 * ns }; beam = Math.sin(Math.PI * pp); riding = pp < 0.5; }
+    else { const q = pp * pp; u = { x: lerp(UB.x, exit.x, q), y: lerp(UB.y, exit.y, q) - Math.sin(Math.PI * pp) * 30 }; n = R.B; }
+    const prevU = R.u || u;
+    R.u = u;
+    S.vel.x = n.x - S.pos.x; S.vel.y = n.y - S.pos.y;
+    S.pos.x = n.x; S.pos.y = n.y;
+    ufo.root.visible = true;
+    ufo.root.position.copy(toWorld(u.x, u.y + Math.sin(t * 3) * 2));
+    ufo.root.rotation.z = lerp(ufo.root.rotation.z, clamp(-(u.x - prevU.x) * 0.02, -0.35, 0.35), 0.15);
+    ufo.root.rotation.x = 0.28; ufo.root.rotation.y = t * 0.6;
+    ufo.lights.forEach((m, i) => m.color.setHex(Math.sin(t * 9 - i * 0.9) > 0.3 ? 0xffffff : (i % 2 ? 0x7cf5d2 : 0xffb86b)));
+    ufo.beamMat.uniforms.uTime.value = t; ufo.beamMat.uniforms.uPow.value = beam;
+    if (phase === 'fly' && !reduceMotion && Math.hypot(u.x - prevU.x, u.y - prevU.y) > 4) {
+      const pf = steam.find(q => q.life <= 0);
+      if (pf) { pf.sp.position.copy(toWorld(u.x, u.y)); pf.life = 0.6; pf.vx = -(u.x - prevU.x) * 6; pf.vy = (u.y - prevU.y) * 6; }
+    }
+    if (now - R.t0 > D.approach + D.board + D.fly + D.land + D.leave) { ufo.root.visible = false; S.ride = null; S.vel.x = S.vel.y = 0; R.res(); }
+  }
+  navi.cone.visible = !riding;
+
+  // VECTOR: flies out along the line while solving, marks B, then goes home
+  const c = S.calc;
+  if (c) {
+    const p = (now - c.t0) / c.dur;
+    const q = easeIO(clamp((p - 0.08) / 0.55, 0, 1));
+    const target = S.ride && S.ride.phase === 'leave' ? { x: S.pos.x, y: S.pos.y - 90 * naviScale } : { x: lerp(c.A.x, c.B.x, q), y: lerp(c.A.y, c.B.y, q) - 46 * naviScale };
+    if (!S.vec) S.vec = { x: c.A.x, y: c.A.y - 60 };
+    S.vec.x = lerp(S.vec.x, target.x, 0.2); S.vec.y = lerp(S.vec.y, target.y, 0.2);
+    vector.root.visible = true;
+    vector.root.position.copy(toWorld(S.vec.x, S.vec.y + Math.sin(t * 5) * 3));
+    vector.cage.rotation.set(t * 1.7, t * 2.3, 0); vector.ring.rotation.z = t * 4;
+    const sc = S.ride && S.ride.phase === 'leave' ? 1 - S.ride.pp : Math.min(1, p * 5);
+    vector.root.scale.setScalar(naviScale * Math.max(0.001, sc));
+  } else { vector.root.visible = false; S.vec = null; }
+
+  if (!S.dragging && !R) {
+    const k = S.mode === 'tour' ? 0.03 : 0.022, damp = 0.84;
     S.vel.x = (S.vel.x + (S.target.x - S.pos.x) * k) * damp;
     S.vel.y = (S.vel.y + (S.target.y - S.pos.y) * k) * damp;
     if (reduceMotion) { S.pos.x = S.target.x; S.pos.y = S.target.y; S.vel.x = S.vel.y = 0; }
     S.pos.x += S.vel.x; S.pos.y += S.vel.y;
-  } else { S.vel.x *= 0.6; S.vel.y *= 0.6; }
+  } else if (!R) { S.vel.x *= 0.6; S.vel.y *= 0.6; }
   const bob = reduceMotion ? 0 : tantrumOn ? Math.abs(Math.sin(t * 16)) * -10 : Math.sin(t * 2.1) * 5;
   navi.root.position.copy(toWorld(S.pos.x, S.pos.y + bob));
   if (tantrumOn && !reduceMotion) { navi.root.position.x += Math.sin(t * 55) * 4; navi.root.position.y += Math.cos(t * 47) * 2; }
 
   // body: bank into motion, turn slightly toward the cursor
   const dx = S.mouse.x - S.pos.x, dy = S.mouse.y - (S.pos.y - 40 * naviScale);
-  navi.body.rotation.z = lerp(navi.body.rotation.z, clamp(-S.vel.x * (S.dash > now ? 0.012 : 0.025), S.dash > now ? -0.9 : -0.4, S.dash > now ? 0.9 : 0.4) + (tantrumOn ? Math.sin(t * 38) * 0.16 : 0) + (S.dragging ? Math.sin(t * 9) * 0.12 : 0), tantrumOn ? 0.5 : 0.12);
+  navi.body.rotation.z = lerp(navi.body.rotation.z, clamp(-S.vel.x * (riding ? 0.01 : 0.025), -0.4, 0.4) + (tantrumOn ? Math.sin(t * 38) * 0.16 : 0) + (S.dragging ? Math.sin(t * 9) * 0.12 : 0), tantrumOn ? 0.5 : 0.12);
   navi.body.rotation.x = lerp(navi.body.rotation.x, clamp(Math.abs(S.vel.x) * 0.01, 0, 0.25), 0.1);
-  navi.body.rotation.y = lerp(navi.body.rotation.y, sulkOn ? Math.PI * 0.9 : clamp(dx / 900, -0.45, 0.45), sulkOn ? 0.06 : 0.08);
+  navi.body.rotation.y = lerp(navi.body.rotation.y, sulkOn ? Math.PI * 0.9 : 0, sulkOn ? 0.06 : 0.08);   // body stays still; only the head watches you
 
   // head + eyes track the cursor
-  navi.head.rotation.y = lerp(navi.head.rotation.y, clamp(dx / 520, -0.55, 0.55), 0.12);
+  navi.head.rotation.y = lerp(navi.head.rotation.y, clamp(dx / 420, -0.85, 0.85), 0.12);
   navi.head.rotation.x = lerp(navi.head.rotation.x, sulkOn ? 0.35 : S.flinch > now ? -0.4 : clamp(dy / 520, -0.45, 0.5) + ang * 0.12, S.flinch > now ? 0.5 : 0.14);
   navi.head.rotation.z = lerp(navi.head.rotation.z, tantrumOn ? Math.sin(t * 30) * 0.22 : S.thinking ? Math.sin(t * 6) * 0.12 : 0, tantrumOn ? 0.5 : 0.1);
   navi.eyes.position.x = lerp(navi.eyes.position.x, clamp(dx / 160, -2, 2), 0.2);
@@ -619,7 +819,8 @@ function tick(now) {
     const a = navi.arms[s];
     let rz = s * 0.2 + Math.sin(t * 1.6 + s) * 0.06, ez = s * 0.12, rx = 0;
     if (S.wave > now && s === 1 && ang < 0.3) { rz = 2.55; ez = 0.4 + Math.sin(t * 14) * 0.5; }
-    if (S.dragging && !tantrumOn) { rz = s * (1.9 + Math.sin(t * 12 + s * 2) * 0.45); ez = s * 0.5; }
+    if (riding) { rz = s * 1.15 + Math.sin(t * 8 + s) * 0.1; ez = s * 0.9; }
+    else if (S.dragging && !tantrumOn) { rz = s * (1.9 + Math.sin(t * 12 + s * 2) * 0.45); ez = s * 0.5; }
     else if (tantrumOn) { rz = s * (2.4 + Math.sin(t * 19 + s * 1.7) * 0.6); ez = Math.sin(t * 24 + s) * 0.9; }
     else if (sulkOn) { rz = -s * 0.55; ez = -s * 1.5; rx = -1.1; }
     else if (ang > 0.55) { rz = s * 0.75; ez = -s * 1.7; rx = 0.2; }
@@ -633,17 +834,6 @@ function tick(now) {
     const sp = tantrumOn || S.dragging ? 0.35 : 0.12;
     a.rz = lerp(a.rz, rz, sp); a.ez = lerp(a.ez, ez, sp + 0.03); a.rx = lerp(a.rx, rx, 0.12);
     a.shoulder.rotation.set(a.rx, 0, a.rz); a.elbow.rotation.z = a.ez;
-  }
-
-  // super-speed trail while dashing to you
-  if (S.dash > now && Math.hypot(S.vel.x, S.vel.y) > 6 && !reduceMotion) {
-    for (let i = 0; i < 2; i++) {
-      const pf = steam.find(q => q.life <= 0);
-      if (!pf) break;
-      pf.sp.position.copy(navi.root.position); pf.sp.position.y += (8 + Math.random() * 30) * naviScale;
-      pf.sp.position.x += (Math.random() - 0.5) * 14 * naviScale;
-      pf.life = 0.7; pf.vx = -S.vel.x * 2; pf.vy = S.vel.y * 2;
-    }
   }
 
   // steam from the ears
@@ -697,6 +887,7 @@ function tick(now) {
   if (W < 700) { bx = 12; by = H - bh - 66; }
   bubble.style.transform = `translate(${bx}px, ${by}px)`;
 
+  drawOverlay(now);
   renderer.render(scene, camera);
 }
 requestAnimationFrame(tick);
@@ -718,8 +909,8 @@ async function greet() {
   ]);
   S.busy = false;
   if (v === 'tour') return tour();
-  S.mode = coarse ? 'dock' : 'follow';
-  await say(v === 'timeout' ? (coarse ? 'I will wait here. Tap me any time.' : 'I will stay out of your way. Click me any time.') : (coarse ? 'OK. Tap me any time.' : 'OK. I will follow along and stay out of your way. Click me any time.'));
+  S.mode = 'home';
+  await say(coarse ? 'I will wait here. Tap me, then tap anywhere, and I will come to you.' : 'I will stay right here. Double-click anywhere, or click me and then a spot, and I will come to you.');
   setTimeout(() => { if (!S.busy) hush(); }, 3200);
   // one gentle nudge later, if the tour was never taken
   setTimeout(async () => {
